@@ -1,0 +1,10 @@
+# Binary game assets (third-party / copyrighted, kept out of source control)
+content/
+
+# Local tool config with absolute machine paths
+config/last_paths.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

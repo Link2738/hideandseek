@@ -1,0 +1,7 @@
+"hideandseek"
+{
+	"base"		"base"
+	"title"		"Hide and Seek"
+	"maps"		"^gm_|^cs_|^de_|^bvsv_|^zs_|^hns_"
+	"menusystem"	"1"
+}
