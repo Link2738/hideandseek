@@ -47,7 +47,7 @@ function CLASS:OnSpawn(pl)
 	-- =============================================
 	-- INFECTED CONVERT (bear during infection, not the alpha)
 	-- =============================================
-	if InfectionroundActive and not pl._IsAlpha then
+	if SeekerChosen and not pl._IsAlpha then
 		pl:SetMaxHealth(BearCFG.InfectionConvertHP or 100)
 		pl:SetHealth(BearCFG.InfectionConvertHP or 100)
 		pl:SetRunSpeed(BearCFG.InfectionConvertSpeed or BearCFG.BearRunSpeed)
@@ -92,7 +92,7 @@ function CLASS:OnSpawn(pl)
 	-- =============================================
 	-- ALPHA BEAR (the original convert, during infection)
 	-- =============================================
-	if InfectionroundActive then
+	if SeekerChosen then
 		pl:SetMaxHealth(BearCFG.InfectionAlphaHP or 200)
 		pl:SetHealth(BearCFG.InfectionAlphaHP or 200)
 		pl:SetRunSpeed(BearCFG.InfectionAlphaSpeed or BearCFG.BearRunSpeed)

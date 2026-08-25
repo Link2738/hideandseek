@@ -1,26 +1,29 @@
 --[[
-	Bear vs. Victims v2 - Infection System
-	Split out of init.lua. The self-contained infection functions live here; the
-	lifecycle hooks that reference infection (OnPreRoundStart, OnRoundEnd, PlayerSpawn,
-	PlayerDeathThink, DoPlayerDeath, RoundTimerEnd, CheckPlayerDeathRoundEnd) stay in
-	init.lua and read/write the shared infection globals declared below.
+	Hide and Seek - Round System
 
-	SecondWindActive / SecondWindBaseHP were promoted from file-locals to globals so the
-	lifecycle code in init.lua can still see them across the include boundary.
+	This was Bear Hunt's *infection* system: a special round type that fired on a random
+	roll, in which a hidden alpha emerged from the crowd and every victim it caught joined
+	its side. It ran maybe one round in four.
+
+	In Hide and Seek that is the whole game, so it stops being a mode. There is no pre-roll,
+	no cooldown, no once-per-map limiter and no "normal round" to fall back to. Every round:
+	everyone hides, one seeker is picked after a delay, and whoever is caught seeks with them
+	until nobody is left hiding or the clock runs out.
+
+	The old pair of mode globals is now one, SeekerChosen. The rename is not cosmetic. As a
+	mode flag it answered "is this round special", but every read of it was really asking
+	"does a seeker exist yet" — which the hiding window at the top of each round keeps as a
+	genuine question even with the mode gone. Same value, honest name, and every guard that
+	depends on it works unchanged.
 ]]
 
--- These are GLOBAL so init.lua's lifecycle hooks and the ULX bear_hunt module
--- (ulx.resetinfection) can access them. Do NOT make these local.
-Infection = false                      -- true when an infection round is actively running
-InfectionroundActive = false           -- mirrors Infection (used by some client checks)
-InfectionRoundsSinceLast = 0           -- rounds since last infection (for guarantee timer)
-LastInfectionRound = 0                 -- round number of the last infection round
-LMSTriggered = false                   -- has Last Man Standing been announced this round
-InfectionUsedThisMap = false           -- once-per-map limiter (infection only fires once per map)
-ForceNextInfection = false             -- admin override: force next round to be infection
+-- GLOBAL so init.lua's lifecycle hooks can see them across the include boundary.
+-- Do NOT make these local.
+SeekerChosen = false                   -- true once a seeker exists; false during the hiding window
+LMSTriggered = false                   -- has Last Hider been announced this round
 SecondWindActive = false               -- second wind state for current round (read in init.lua too)
-SecondWindBaseHP = {}                  -- tracks each bear's max HP before second wind (read in init.lua too)
-local InfectionStartTime = 0           -- CurTime() when infection activated (for survivor rewards)
+SecondWindBaseHP = {}                  -- tracks each seeker's max HP before second wind (read in init.lua too)
+local RoundLiveTime = 0                -- CurTime() when the seeker was picked (for survivor rewards)
 
 -- Give infection weapons to all living victims (called when infection activates mid-round)
 local function GiveInfectionLoadouts()
@@ -49,62 +52,19 @@ local function GiveInfectionLoadouts()
 	end)
 end
 
--- Decide if this round will be an infection round (called during PreRoundStart, before bear selection)
-function InfectionPreRoll()
-	local roundNum = GetGlobalInt("RoundNumber", 1)
-	local chance   = BearCFG.InfectionChance or 25
-	local cooldown = BearCFG.InfectionCooldown or 1
-	local guarantee = BearCFG.InfectionGuarantee or 4
-
-	InfectionRoundsSinceLast = InfectionRoundsSinceLast + 1
-
-	-- Admin force override
-	if ForceNextInfection then
-		ForceNextInfection = false
-		InfectionRoundsSinceLast = 0
-		LastInfectionRound = roundNum
-		InfectionUsedThisMap = true
-		COREFW:Dbg("INFECT", "Infection PRE-ROLLED: FORCE by admin")
-		return true
-	end
-
-	-- Once-per-map check
-	if InfectionUsedThisMap then
-		COREFW:Dbg("INFECT", "Infection pre-roll: already used this map, skipping")
-		return false
-	end
-
-	-- Cooldown check
-	local cooldownOK = (roundNum - LastInfectionRound) > cooldown
-
-	-- Guarantee check
-	local forced = guarantee > 0 and InfectionRoundsSinceLast >= guarantee
-
-	-- Roll
-	local roll = math.random(1, 100)
-	local triggered = forced or (cooldownOK and roll <= chance)
-
-	COREFW:Dbg("INFECT", "Infection pre-roll: roll=" .. roll .. "/" .. chance .. "% cooldownOK=" .. tostring(cooldownOK) .. " forced=" .. tostring(forced) .. " triggered=" .. tostring(triggered))
-
-	if triggered then
-		InfectionRoundsSinceLast = 0
-		LastInfectionRound = roundNum
-		InfectionUsedThisMap = true
-		return true
-	end
-
-	return false
-end
-
--- Activate infection mid-round: pick alpha from victims, convert at their position
+-- Pick the round's seeker out of the hiders, in place, once the hiding window is up.
+--
+-- Exactly one, always. Bear Hunt scaled its bear count with the playercount because bears
+-- were drawn before the round started and had to hold a whole map on their own. Here the
+-- seeker pool grows by itself every time somebody is caught, so seeding more than one only
+-- shortens the round.
 function InfectionActivate()
-	Infection = true
-	InfectionroundActive = true
+	SeekerChosen = true
 	LMSTriggered = false
 
-	COREFW:Dbg("INFECT", "INFECTION ACTIVATING - picking alpha from victims...")
+	COREFW:Dbg("INFECT", "Hiding window over - picking the seeker...")
 
-	-- Pick a random living victim to become alpha bear
+	-- Pick a random living hider to become the seeker
 	local candidates = {}
 	for _, p in ipairs(team.GetPlayers(TEAM_VICTIMS)) do
 		if IsValid(p) and p:Alive() then
@@ -113,15 +73,12 @@ function InfectionActivate()
 	end
 
 	if #candidates == 0 then
-		COREFW:Dbg("INFECT", "ERROR: No living victims to pick as alpha!")
-		Infection = false
-		InfectionroundActive = false
-		PrintMessage(HUD_PRINTTALK, "Normal Round")
+		COREFW:Dbg("INFECT", "ERROR: No living hiders to pick as seeker!")
+		SeekerChosen = false
 		net.Start("InfectionClientHud") net.WriteBool(false) net.Broadcast()
 
-		-- No bears were chosen at pre-round for an infection round, and now there's
-		-- nobody to promote — so the round would run to the timer with no bears at all
-		-- and nobody able to catch anyone. Kick the round-end check instead of stranding it.
+		-- Nobody to promote, so the round would run to the timer with no seeker at all and
+		-- nobody able to catch anyone. Kick the round-end check instead of stranding it.
 		timer.Simple(0.1, function()
 			if GAMEMODE and GAMEMODE:InRound() then
 				GAMEMODE:CheckPlayerDeathRoundEnd()
@@ -153,10 +110,10 @@ function InfectionActivate()
 	end)
 
 	-- Announce
-	PrintMessage(HUD_PRINTTALK, "INFECTION ROUND - " .. alpha:Nick() .. " has turned! Dead victims become Infected Bears!")
+	PrintMessage(HUD_PRINTTALK, alpha:Nick() .. " is seeking! Anyone caught joins the hunt.")
 	net.Start("InfectionClientHud") net.WriteBool(true) net.Broadcast()
 
-	-- The bear is immediately active (no freeze timer — they emerged from the crowd)
+	-- The seeker is immediately active (no freeze timer — they came out of the crowd)
 	Bear.IsBearReleased = true
 
 	-- Notify for alpha emergence effect
@@ -170,8 +127,8 @@ function InfectionActivate()
 	-- Schedule second wind check
 	ScheduleSecondWindCheck()
 
-	-- Mark infection start for survivor reward tracking
-	InfectionStartTime = CurTime()
+	-- Mark the start of the hunt for survivor reward tracking
+	RoundLiveTime = CurTime()
 	for _, v in ipairs(team.GetPlayers(TEAM_VICTIMS)) do
 		if IsValid(v) and v:Alive() then
 			v._InfectionSurviveStart = CurTime()
@@ -191,8 +148,8 @@ end
 -- Check if only 1 victim remains (Last Man Standing)
 -- excludePlayer: optional player to exclude from count (the one dying/converting)
 function GM:CheckLastManStanding(excludePlayer)
-	COREFW:Dbg("LMS", ">>> CheckLastManStanding CALLED | Infection=" .. tostring(Infection) .. " LMSTriggered=" .. tostring(LMSTriggered) .. " exclude=" .. tostring(excludePlayer))
-	if not Infection then COREFW:Dbg("LMS", "  EARLY EXIT: not infection round") return end
+	COREFW:Dbg("LMS", ">>> CheckLastManStanding CALLED | SeekerChosen=" .. tostring(SeekerChosen) .. " LMSTriggered=" .. tostring(LMSTriggered) .. " exclude=" .. tostring(excludePlayer))
+	if not SeekerChosen then COREFW:Dbg("LMS", "  EARLY EXIT: no seeker yet") return end
 	if LMSTriggered then COREFW:Dbg("LMS", "  EARLY EXIT: LMS already triggered") return end
 
 	local victims = team.GetPlayers(TEAM_VICTIMS)
@@ -277,7 +234,7 @@ end
 
 -- Check if bears are outnumbered enough to trigger Second Wind
 function GM:CheckSecondWind()
-	if not Infection or SecondWindActive then return end
+	if not SeekerChosen or SecondWindActive then return end
 
 	local bears = {}
 	for _, p in ipairs(team.GetPlayers(TEAM_BEAR)) do
@@ -320,7 +277,7 @@ function GM:CheckSecondWind()
 	local regenRate = BearCFG.SecondWindHPRegen or 5
 	local bonusCap = BearCFG.SecondWindMaxHP or 50
 	timer.Create("InfectionSecondWindRegen", 1, 0, function()
-		if not Infection or not SecondWindActive then
+		if not SeekerChosen or not SecondWindActive then
 			timer.Remove("InfectionSecondWindRegen")
 			return
 		end

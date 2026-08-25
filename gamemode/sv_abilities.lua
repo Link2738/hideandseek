@@ -7,7 +7,7 @@
 -- LEAP: +attack2 (right click) launches the bear forward+up
 hook.Add("KeyPress", "BearLeap", function(ply, key)
 	if key ~= IN_ATTACK2 then return end
-	if not InfectionroundActive then return end
+	if not SeekerChosen then return end
 	if not ply:Alive() then return end
 	if ply:Team() ~= TEAM_BEAR then return end
 	if not ply.BearCanCatch then return end
@@ -35,7 +35,7 @@ end)
 -- ROAR: +use (E key) reveals nearby victims through walls for a few seconds
 hook.Add("KeyPress", "BearRoar", function(ply, key)
 	if key ~= IN_USE then return end
-	if not InfectionroundActive then return end
+	if not SeekerChosen then return end
 	if not ply:Alive() then return end
 	if ply:Team() ~= TEAM_BEAR then return end
 	if not ply.BearCanCatch then return end

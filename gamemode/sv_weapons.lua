@@ -39,7 +39,7 @@ function GM:PlayerCanPickupWeapon(ply, wep)
 	if t == TEAM_BEAR then return false end
 
 	-- Normal rounds: victims can't pick up weapons
-	if not Infection then return false end
+	if not SeekerChosen then return false end
 
 	-- Infection rounds: victims can only pick up SMG, shotgun, and ammo entities
 	if t == TEAM_VICTIMS then

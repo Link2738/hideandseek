@@ -101,49 +101,14 @@ CreateConVar("bear_require_minplayers", "1", FCVAR_ARCHIVE, "Require minimum pla
 CreateConVar("bear_min_players", "2", FCVAR_ARCHIVE, "Minimum non-spectator players required")
 
 -- Infection system lives in sv_infection.lua (included at the top of this file).
--- It owns the infection state globals (Infection, LMSTriggered, SecondWindActive, ...)
+-- It owns the round state globals (SeekerChosen, LMSTriggered, SecondWindActive, ...)
 -- which the round/player lifecycle hooks below read and write.
 
--- ============================================================================
--- BEAR HELPERS
--- ============================================================================
-
-function Bear.IsBigMap()
-	local map = game.GetMap()
-	for _, v in ipairs(BearCFG.BigMaps) do
-		if map == v then return true end
-	end
-	return false
-end
-
-function Bear.ChooseBears(num)
-	local victs = team.GetPlayers(TEAM_VICTIMS)
-	
-	-- Filter out any invalid/disconnected players
-	local validVicts = {}
-	for _, v in ipairs(victs) do
-		if IsValid(v) and v:IsPlayer() then
-			table.insert(validVicts, v)
-		end
-	end
-	
-	if #validVicts == 0 then
-		COREFW:Dbg("BEAR", "ChooseBears: No valid victims available!")
-		return
-	end
-	
-	for i = 1, num do
-		if #validVicts == 0 then break end
-		
-		local pick = COREFW:tblRandom(validVicts, "BearChoose")
-		if pick and IsValid(pick) then
-			pick:SetTeam(TEAM_BEAR)
-			pick:SetModel(BearCFG.BearModel)  -- override any victim PS model immediately
-			table.RemoveByValue(validVicts, pick)
-			COREFW:Dbg("BEAR", "Chose bear #" .. i .. ": " .. pick:Nick())
-		end
-	end
-end
+-- Bear.IsBigMap and Bear.ChooseBears are gone. Both existed only to serve the pre-round
+-- bear draw: IsBigMap decided whether the map was large enough to justify a second or third
+-- bear, and ChooseBears did the drawing. Hide and Seek never draws before the round -- the
+-- single seeker is picked out of the live hiders in InfectionActivate -- so neither had a
+-- caller left once that branch went.
 
 -- Model fix (ensure correct models at all times)
 -- Runs on a 0.5s timer instead of Think (every frame) for performance.
@@ -164,8 +129,8 @@ timer.Create("ModelFix", 0.5, 0, function()
 			end
 		elseif (ply:Team() == TEAM_BEAR) and ply:GetModel() ~= BearCFG.BearModel then
 			-- Bears keep their PointShop-equipped playermodel if they equipped it while already a bear.
-			-- A victim's carried PS model gets overridden immediately in ChooseBears/PlayerDisconnected,
-			-- so _PS_ActivePlayerModel here only reflects intentional bear-team equips.
+			-- Nothing overrides a carried PS model on conversion any more, so _PS_ActivePlayerModel
+			-- here is whatever the player actually has equipped.
 			if not ply._PS_ActivePlayerModel or ply:GetModel() ~= ply._PS_ActivePlayerModel then
 				ply:SetModel(BearCFG.BearModel)
 				-- SetModel resets model scale to 1, so restore the alpha's size.
@@ -381,9 +346,8 @@ function GM:OnPreRoundStart(num)
 	COREFW:Dbg("ROUND", "OnPreRoundStart(" .. num .. ") - cleaning map")
 	game.CleanUpMap()
 
-	-- Reset infection state for this round
-	Infection = false
-	InfectionroundActive = false
+	-- Reset the round's seeker state. Everyone starts the round hiding, every round.
+	SeekerChosen = false
 	LMSTriggered = false
 
 	-- Remove loose weapons
@@ -406,34 +370,15 @@ function GM:OnPreRoundStart(num)
 		end
 	end
 
-	-- Pre-roll infection BEFORE choosing bears
-	local isInfection = InfectionPreRoll()
-	self._InfectionQueued = isInfection
-
-	if isInfection then
-		-- INFECTION: No bears chosen — everyone starts as victims
-		COREFW:Dbg("ROUND", "Infection round queued - skipping bear selection, all players are victims")
-		PrintMessage(HUD_PRINTTALK, "Normal Round")  -- lie to build suspense
-		net.Start("InfectionClientHud") net.WriteBool(false) net.Broadcast()
-	else
-		-- NORMAL: Choose bears as usual
-		local bears = 1
-		local plys  = #player.GetAll()
-		local big   = Bear.IsBigMap()
-
-		if plys > 12 and big then         bears = 3
-		elseif (plys > 8 and big) or (plys > 10 and not big) then bears = 2 end
-
-		COREFW:Dbg("ROUND", "Choosing " .. bears .. " bear(s) from " .. plys .. " players, bigmap=" .. tostring(big))
-		Bear.ChooseBears(bears)
-
-		for _, p in ipairs(team.GetPlayers(TEAM_BEAR)) do
-			COREFW:Dbg("ROUND", "Bear chosen: " .. p:Nick())
-		end
-
-		PrintMessage(HUD_PRINTTALK, "Normal Round")
-		net.Start("InfectionClientHud") net.WriteBool(false) net.Broadcast()
-	end
+	-- No seeker is drawn here. Bear Hunt picked its bears before the round and scaled the
+	-- count with the playercount; Hide and Seek starts with the whole server hiding and picks
+	-- the one seeker out of them after the hiding window, in InfectionActivate.
+	--
+	-- That is why the HUD is told "no seeker" here rather than at the point of the pick:
+	-- the window between the round starting and the seeker existing is a real part of the
+	-- round, not a gap to paper over.
+	COREFW:Dbg("ROUND", "Round queued - everyone hides, seeker picked after the hiding window")
+	net.Start("InfectionClientHud") net.WriteBool(false) net.Broadcast()
 
 	UTIL_StripAllPlayers()
 	UTIL_SpawnAllPlayers()
@@ -450,38 +395,32 @@ function GM:OnRoundStart(num)
 	COREFW:Dbg("ROUND", "OnRoundStart(" .. num .. ") - unfreezing all")
 	UTIL_UnFreezeAllPlayers()
 
-	if self._InfectionQueued then
-		-- Infection: schedule the alpha emergence after delay
-		self._InfectionPreAlpha = true
-		local delay = BearCFG.InfectionAlphaDelay or 12
-		COREFW:Dbg("INFECT", "Alpha will emerge from victims in " .. delay .. " seconds...")
-		timer.Simple(delay, function()
-			if GAMEMODE and GAMEMODE:InRound() then
-				GAMEMODE._InfectionPreAlpha = false
-				InfectionActivate()
-			end
-		end)
-		self._InfectionQueued = false
-	end
+	-- The hiding window. Everyone is loose and unmarked until it expires, then one of them
+	-- is picked. Unconditional now that this is the only round type there is.
+	self._InfectionPreAlpha = true
+	local delay = BearCFG.InfectionAlphaDelay or 12
+	COREFW:Dbg("INFECT", "Seeker will be picked from the hiders in " .. delay .. " seconds...")
+	timer.Simple(delay, function()
+		if GAMEMODE and GAMEMODE:InRound() then
+			GAMEMODE._InfectionPreAlpha = false
+			InfectionActivate()
+		end
+	end)
 
 	hook.Call("OnRoundStart", nil, num)
 	BroadcastLua("hook.Call('OnRoundStart', nil, " .. num .. ")")
 
-	local unlock = math.Clamp(BearCFG.BearStuckTime - (CurTime() - GetGlobalFloat("RoundStartTime", 0)), 0, BearCFG.BearStuckTime)
-	if unlock > 2 then
-		timer.Simple(unlock + 2, function()
-			Bear.IsBearReleased = true
-			hook.Call("OnBearReleased")
-			BroadcastLua("hook.Call('OnBearReleased')")
-		end)
-	end
+	-- The BearStuckTime release timer is gone with the pre-round draw. It existed to hold a
+	-- bear in place while the victims scattered, then let it loose. There is nobody to hold
+	-- now: the seeker does not exist during the hiding window, and the moment it does exist
+	-- it is already loose and standing where it was hiding. InfectionActivate raises
+	-- Bear.IsBearReleased itself, at the only moment the flag can mean anything.
 end
 
 function GM:OnRoundEnd(num)
 	Bear.IsBearReleased = false  -- explicit false, not nil (prevents nil-comparison edge cases)
 	SecondWindActive = false
 	SecondWindBaseHP = {}
-	self._InfectionQueued = false
 	self._InfectionPreAlpha = false
 	timer.Remove("InfectionSecondWindCheck")
 	timer.Remove("InfectionSecondWindRegen")
@@ -542,21 +481,18 @@ function GM:RoundTimerEnd()
 	-- Time ran out - victims survive
 	for _, ply in pairs(player.GetAll()) do
 		if ply:Team() == TEAM_VICTIMS and ply:Alive() then
-			local pts = 100
-			-- Infection survivor rewards
-			if Infection then
-				local survived = ply._InfectionSurviveStart and (CurTime() - ply._InfectionSurviveStart) or 0
-				local timePts = math.floor(survived * (BearCFG.SurvivorPointsPerSec or 1))
-				local killPts = (ply._InfectionKills or 0) * (BearCFG.SurvivorKillPoints or 25)
-				local fullBonus = BearCFG.SurvivorFullRoundBonus or 300
-				if LMSTriggered then
-					pts = pts + (BearCFG.InfectionLMSBonus or 200)
-				end
-				pts = pts + timePts + killPts + fullBonus
-			end
+			-- Survivor payout. No longer gated on the round having been an infection round,
+			-- because every round is now.
+			local survived  = ply._InfectionSurviveStart and (CurTime() - ply._InfectionSurviveStart) or 0
+			local timePts   = math.floor(survived * (BearCFG.SurvivorPointsPerSec or 1))
+			local killPts   = (ply._InfectionKills or 0) * (BearCFG.SurvivorKillPoints or 25)
+			local fullBonus = BearCFG.SurvivorFullRoundBonus or 300
+			local pts = 100 + timePts + killPts + fullBonus
+			if LMSTriggered then pts = pts + (BearCFG.InfectionLMSBonus or 200) end
+
 			if ply.PS_GivePoints then
 				ply:PS_GivePoints(pts)
-				ply:PS_Notify("You survived" .. (Infection and " the infection" or "") .. "! +" .. pts .. " points")
+				ply:PS_Notify("You stayed hidden! +" .. pts .. " points")
 			end
 		end
 	end
@@ -568,13 +504,13 @@ end
 function GM:CheckPlayerDeathRoundEnd()
 	if not self:InRound() then return end
 
-	-- Don't check during infection pre-alpha phase (everyone is victims, no bears yet)
+	-- Nothing to decide during the hiding window: everyone is a hider and there is no
+	-- seeker yet, so "one team left alive" is trivially true and would end the round the
+	-- instant it began.
 	if self._InfectionPreAlpha then return end
 
 	local Teams = self:GetTeamAliveCounts()
-	local Count = table.Count(Teams)
-	local first = table.GetFirstKey(Teams)
-	COREFW:Dbg("ROUND", "CheckPlayerDeathRoundEnd: aliveTeams=" .. Count .. " infection=" .. tostring(Infection))
+	COREFW:Dbg("ROUND", "CheckPlayerDeathRoundEnd: seekerChosen=" .. tostring(SeekerChosen))
 	for tid, cnt in pairs(Teams) do
 		COREFW:Dbg("ROUND", "  team " .. tid .. " (" .. (team.GetName(tid) or "?") .. "): " .. cnt .. " alive")
 	end
@@ -587,60 +523,25 @@ function GM:CheckPlayerDeathRoundEnd()
 		end
 	end
 
-	-- INFECTION ROUND: only ends when ALL victims are dead (or timer)
-	if Infection then
-		local victimsAlive = Teams[TEAM_VICTIMS] or 0
+	-- One ending, because there is one round type: the round is over when nobody is hiding.
+	-- Seekers dying never ends it — they respawn — so the old normal-round branches (draw,
+	-- last-team-standing, total domination) had nothing left to decide and are gone.
+	local hidersAlive = Teams[TEAM_VICTIMS] or 0
 
-		-- LMS check using the already-accurate alive counts
-		if victimsAlive == 1 and not LMSTriggered then
-			COREFW:Dbg("LMS", "[CheckPlayerDeathRoundEnd] victimsAlive=1, triggering LMS!")
-			self:CheckLastManStanding()
-		end
-
-		if victimsAlive == 0 then
-			-- All victims converted/dead - bears win
-			SafeEnd(TEAM_BEAR, BearLang.BearWin .. " (Total Infection!)")
-			for _, p in pairs(player.GetAll()) do
-				if (p:Team() == TEAM_BEAR) and p.PS_GivePoints then
-					p:PS_GivePoints(200); p:PS_Notify("Total infection! +200 points")
-				end
-			end
-			timer.Simple(1, killall)
-		end
-		-- Bears dying does NOT end the round during infection
-		return
+	if hidersAlive == 1 and not LMSTriggered then
+		COREFW:Dbg("LMS", "[CheckPlayerDeathRoundEnd] hidersAlive=1, triggering LMS!")
+		self:CheckLastManStanding()
 	end
 
-	-- NORMAL ROUND LOGIC
-	if Count == 0 then
-		SafeEnd(TEAM_VICTIMS, BearLang.DrawRnd)
-		return
-	end
-
-	if Count == 1 then
-		if first == TEAM_VICTIMS then
-			SafeEnd(first, BearLang.VictimsWin)
-			for _, p in pairs(player.GetAll()) do
-				if p:Team() == TEAM_VICTIMS and p:Alive() and p.PS_GivePoints then
-					p:PS_GivePoints(50); p:PS_Notify("Victims win! +50 points")
-				end
-			end
-		else
-			SafeEnd(first, BearLang.BearWin)
-			for _, p in pairs(player.GetAll()) do
-				if (p:Team() == TEAM_BEAR) and p:Alive() and p.PS_GivePoints then
-					p:PS_GivePoints(150); p:PS_Notify("Bear wins! +150 points")
-				end
+	if hidersAlive == 0 and SeekerChosen then
+		SafeEnd(TEAM_BEAR, BearLang.BearWin)
+		for _, p in pairs(player.GetAll()) do
+			if p:Team() == TEAM_BEAR and p.PS_GivePoints then
+				p:PS_GivePoints(200); p:PS_Notify("Everyone found! +200 points")
 			end
 		end
 		timer.Simple(1, killall)
-		return
 	end
-
-	-- The old Count == 2 "Total domination" branch is gone. It only triggered when
-	-- BEAR and INFTBEAR were two separate alive-team keys with no victims left; with
-	-- one bear team that state is just Count == 1 with first ~= TEAM_VICTIMS, which
-	-- the branch above already handles.
 end
 
 hook.Add("PlayerDisconnected", "RoundCheck_Disconnect", function()
@@ -782,10 +683,10 @@ function GM:PlayerInitialSpawn(pl)
 			COREFW:Dbg("TEAM", "Auto-join Victims: " .. pl:Nick())
 		end
 
-		-- Sync infection state to late-joiners so their HUD is correct
-		if Infection then
+		-- Sync round state to late-joiners so their HUD is correct
+		if SeekerChosen then
 			net.Start("InfectionClientHud") net.WriteBool(true) net.Send(pl)
-			COREFW:Dbg("INFECT", "Synced infection state to late-joiner: " .. pl:Nick())
+			COREFW:Dbg("INFECT", "Synced seeker state to late-joiner: " .. pl:Nick())
 		end
 	end)
 end
@@ -857,15 +758,8 @@ function GM:PlayerLoadout(pl)
 		return
 	end
 
-	-- Normal rounds: victims get NO weapons (catch-only gamemode)
-	if not Infection then
-		pl:StripWeapons()
-		pl:StripAmmo()
-		pl:Give("ps_empty_hands")
-		return
-	end
-
-	-- Infection round: give victims guns to fight back (delayed to avoid strip race)
+	-- Hiders. The old "normal round" branch that handed out nothing is gone along with the
+	-- mode; this is the only hider loadout there is.
 	if pl:Team() == TEAM_VICTIMS then
 		pl:StripWeapons()
 		pl:StripAmmo()
@@ -903,8 +797,8 @@ function GM:PlayerDeathThink(ply)
 	local t = ply:Team()
 
 	-- Infection respawning: victim -> infected bear at death location
-	if t == TEAM_VICTIMS and self:InRound() and Infection then
-		COREFW:Dbg("DEATH", "Infection convert: " .. ply:Nick() .. " -> INFTBEAR")
+	if t == TEAM_VICTIMS and self:InRound() and SeekerChosen then
+		COREFW:Dbg("DEATH", "Caught: " .. ply:Nick() .. " -> seeker")
 
 		-- Check LMS BEFORE changing team (exclude this player from count)
 		COREFW:Dbg("LMS", "[PlayerDeathThink] calling CheckLastManStanding for convert: " .. ply:Nick() .. " team=" .. ply:Team() .. " alive=" .. tostring(ply:Alive()))
@@ -937,13 +831,13 @@ function GM:PlayerDeathThink(ply)
 	end
 
 	-- Infected bears respawn during infection rounds
-	if t == TEAM_BEAR and self:InRound() and Infection then
+	if t == TEAM_BEAR and self:InRound() and SeekerChosen then
 		ply:Spawn(); return
 	end
-	-- Post-infection intermission: send dead bears back to victims. Gated on Infection
-	-- (still true until OnPreRoundStart clears it) so normal-round bears are untouched,
-	-- which was the old TEAM_INFTBEAR-only behaviour.
-	if t == TEAM_BEAR and not self:InRound() and Infection then
+	-- Intermission: send dead seekers back to the hider team. Gated on SeekerChosen, which
+	-- stays true until OnPreRoundStart clears it, so this only runs for a round that
+	-- actually got as far as having a seeker.
+	if t == TEAM_BEAR and not self:InRound() and SeekerChosen then
 		ply._IsAlpha = false
 		ply:SetTeam(TEAM_VICTIMS)
 	end
@@ -990,7 +884,7 @@ function GM:DoPlayerDeath(ply, attacker, dmg)
 	end
 
 	-- INFECTION: Drop ammo pickup when a bear/infected dies
-	if Infection and (ply:Team() == TEAM_BEAR) then
+	if SeekerChosen and (ply:Team() == TEAM_BEAR) then
 		-- Track kill for attacker's survivor rewards
 		if IsValid(attacker) and attacker:IsPlayer() and attacker:Team() == TEAM_VICTIMS then
 			attacker._InfectionKills = (attacker._InfectionKills or 0) + 1
@@ -1023,7 +917,7 @@ function GM:DoPlayerDeath(ply, attacker, dmg)
 	end
 
 	-- INFECTION: Check Last Man Standing after a victim dies
-	if Infection and ply:Team() == TEAM_VICTIMS then
+	if SeekerChosen and ply:Team() == TEAM_VICTIMS then
 		-- First blood: the alpha drops to normal bear size as soon as the horde starts.
 		-- Keyed off any victim dying rather than the alpha landing the blow, so falls,
 		-- drowning, traps and suicides all count — the alpha stops being the lone
@@ -1075,7 +969,7 @@ end
 
 -- Infection weapon damage: victims deal extra damage, shotgun has distance falloff
 hook.Add("EntityTakeDamage", "InfectionDamageBuff", function(target, dmginfo)
-	if not Infection then return end
+	if not SeekerChosen then return end
 	local attacker = dmginfo:GetAttacker()
 	if not IsValid(attacker) or not attacker:IsPlayer() then return end
 	if attacker:Team() ~= TEAM_VICTIMS then return end
@@ -1109,13 +1003,10 @@ end
 function GM:CanPlayerSuicide(ply)
 	if ply:Team() == TEAM_UNASSIGNED or ply:Team() == TEAM_SPECTATOR then return false end
 
-	-- Bears can't suicide out of a normal round. They don't respawn there, so "kill"
-	-- removes the last bear and hands the win to the victims. During infection it's
-	-- harmless (bears respawn instantly), so it stays allowed.
-	if ply:Team() == TEAM_BEAR and self:InRound() and not Infection then
-		ply:ChatPrint("Bears can't suicide during a round.")
-		return false
-	end
+	-- The old guard stopping bears killing themselves out of a normal round is gone with
+	-- the mode. It existed because normal-round bears did not respawn, so a suicide removed
+	-- the last bear and handed the win to the victims. Seekers respawn on death in every
+	-- round now, so there is nothing to protect against.
 
 	return not self.NoPlayerSuicide
 end
@@ -1248,26 +1139,11 @@ end
 function GM:PlayerDisconnected(ply)
 	PrintMessage(HUD_PRINTTALK, ply:Name() .. " has left the server.")
 
-	-- Replace bear if they leave mid-round.
-	-- Infection rounds are excluded: bears there are converted victims, so replacing
-	-- each one that disconnects would drain the victim pool a player at a time.
-	if IsValid(ply) and ply:Team() == TEAM_BEAR and not Infection then
-		local v = team.GetPlayers(TEAM_VICTIMS) or {}
-		if #v > 0 then
-			local pick = COREFW:tblRandom(v, "BearChoose")
-			if IsValid(pick) then
-				pick._IsAlpha = false
-				pick:SetTeam(TEAM_BEAR)
-				pick:SetModel(BearCFG.BearModel)
-				pick:Spawn()
-				-- Round is already in progress — skip the stuck timer entirely
-				pick:UnLock()
-				pick.BearCanCatch = true
-				pick:SetCustomCollisionCheck(true)
-				PrintMessage(HUD_PRINTTALK, pick:Name() .. " is now Bear!")
-			end
-		end
-	end
+	-- No seeker replacement on disconnect. Bear Hunt refilled the bear slot because bears
+	-- were a fixed draw made before the round: lose one and the round could be left with
+	-- nobody hunting. Here the seekers are ex-hiders, so pulling a replacement out of the
+	-- hider pool would drain the people the round is waiting on, one disconnect at a time.
+	-- If the last seeker leaves, the round simply runs to the clock and the hiders win.
 
 	-- FIX: ReconnectedPlayers was never consumed anywhere — removed dead code accumulation
 	-- (was: table.insert(self.ReconnectedPlayers, ply:UniqueID()))
