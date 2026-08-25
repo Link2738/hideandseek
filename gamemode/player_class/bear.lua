@@ -1,30 +1,14 @@
 --[[
-	Bear Player Class (unified)
-	Handles alpha bear, normal bear, and infected converts.
-	Branches behaviour in OnSpawn based on team and infection state.
+	Seeker Player Class
+
+	Was three classes wearing one file: an alpha bear with a size and HP buff, a normal
+	bear drawn before the round, and an infected convert on a catch delay. Hide and Seek
+	has one kind of seeker, so OnSpawn has one branch.
 ]]
 
 local CLASS = {}
 
--- Applies the alpha's model scale from its persistent state. Non-alphas are forced
--- back to 1 so a stale scale can't survive a team change or a SetModel reset.
--- Shared by the class OnSpawn, the first-kill shrink, and the ModelFix timer.
-local PlayerMeta = FindMetaTable("Player")
-
-function PlayerMeta:ApplyAlphaScale(instant)
-	if not self._IsAlpha then
-		self:SetModelScale(1, 0)
-		return
-	end
-
-	local scale = self._AlphaHasKilled
-		and (BearCFG.InfectionAlphaScaleShrunk or 1)
-		or  (BearCFG.InfectionAlphaScale or 1.25)
-
-	self:SetModelScale(scale, instant and 0 or (BearCFG.InfectionAlphaShrinkTime or 0.5))
-end
-
-CLASS.DisplayName       = "Bear"
+CLASS.DisplayName       = "Seekers"
 CLASS.WalkSpeed         = BearCFG.BearSpeed
 CLASS.CrouchedWalkSpeed = BearCFG.BearDuckSpeed
 CLASS.RunSpeed          = BearCFG.BearRunSpeed
@@ -44,97 +28,23 @@ CLASS.FullRotation      = false
 function CLASS:OnSpawn(pl)
 	if not IsValid(pl) then return end
 
-	-- =============================================
-	-- INFECTED CONVERT (bear during infection, not the alpha)
-	-- =============================================
-	if SeekerChosen and not pl._IsAlpha then
-		pl:SetMaxHealth(BearCFG.InfectionConvertHP or 100)
-		pl:SetHealth(BearCFG.InfectionConvertHP or 100)
-		pl:SetRunSpeed(BearCFG.InfectionConvertSpeed or BearCFG.BearRunSpeed)
+	pl:SetMaxHealth(BearCFG.InfectionConvertHP or 100)
+	pl:SetHealth(BearCFG.InfectionConvertHP or 100)
+	pl:SetRunSpeed(BearCFG.InfectionConvertSpeed or BearCFG.BearRunSpeed)
+	pl:SetCustomCollisionCheck(true)
 
-		pl.BearCanCatch = false
-		pl:SetCustomCollisionCheck(true)
-		pl:SetNWBool("IsAlpha", false)
-		pl:SetModelScale(1, 0)
-
-		-- Catch delay for converts
-		local unlock_time = math.Clamp(
-			BearCFG.BearStuckTime - (CurTime() - GetGlobalFloat("RoundStartTime", 0)),
-			0, BearCFG.BearStuckTime
-		)
-		local catchDelay = BearCFG.InfectionConvertDelay or 3
-
-		if unlock_time > 2 then
-			timer.Simple(0.1, function()
-				if IsValid(pl) then pl:Lock() end
-			end)
-			timer.Simple(unlock_time, function()
-				if IsValid(pl) then
-					pl:UnLock()
-					local remaining = catchDelay - unlock_time
-					if remaining > 0 then
-						timer.Simple(remaining, function()
-							if IsValid(pl) then pl.BearCanCatch = true end
-						end)
-					else
-						pl.BearCanCatch = true
-					end
-				end
-			end)
-		else
-			timer.Simple(catchDelay, function()
-				if IsValid(pl) then pl.BearCanCatch = true end
-			end)
-		end
-		return
-	end
-
-	-- =============================================
-	-- ALPHA BEAR (the original convert, during infection)
-	-- =============================================
-	if SeekerChosen then
-		pl:SetMaxHealth(BearCFG.InfectionAlphaHP or 200)
-		pl:SetHealth(BearCFG.InfectionAlphaHP or 200)
-		pl:SetRunSpeed(BearCFG.InfectionAlphaSpeed or BearCFG.BearRunSpeed)
-		pl:SetNWBool("IsAlpha", true)
-
-		-- Size is read from the persistent flag rather than set once, because dead
-		-- bears respawn every tick during infection (init.lua PlayerDeathThink) and
-		-- that re-runs this branch — a one-shot shrink would be undone on next death.
-		pl:ApplyAlphaScale()
-
-		pl.BearCanCatch = true
-		pl:SetCustomCollisionCheck(true)
-		return
-	end
-
-	-- =============================================
-	-- NORMAL BEAR (non-infection round)
-	-- =============================================
-	pl._IsAlpha = false
-	pl:SetNWBool("IsAlpha", false)
-	pl:SetModelScale(1, 0)
-
-	local unlock_time = math.Clamp(
-		BearCFG.BearStuckTime - (CurTime() - GetGlobalFloat("RoundStartTime", 0)),
-		0, BearCFG.BearStuckTime
-	)
-
-	if unlock_time > 2 then
-		timer.Simple(2, function()
-			if IsValid(pl) then pl:Lock() end
-		end)
-		timer.Simple(unlock_time, function()
-			if IsValid(pl) then
-				pl:UnLock()
-				pl.BearCanCatch = true
-				pl:SetCustomCollisionCheck(true)
-			end
-		end)
-	else
-		pl.BearCanCatch = true
-		pl:SetCustomCollisionCheck(true)
-	end
+	-- Every seeker gets the same grace period before they can catch, the round's first
+	-- included. Bear Hunt gave the alpha none, because the alpha was a surprise and the
+	-- point was that it could take someone standing next to it; here the seeker is
+	-- announced, so a moment to get clear of whoever was beside you is what stops a catch
+	-- from being decided by where the crowd happened to be standing.
+	--
+	-- The Lock/UnLock dance around BearStuckTime is gone with the pre-round freeze. Nobody
+	-- is frozen at the top of a round any more, so there was no lock left to wait out.
+	pl.BearCanCatch = false
+	timer.Simple(BearCFG.InfectionConvertDelay or 3, function()
+		if IsValid(pl) then pl.BearCanCatch = true end
+	end)
 end
 
 local CATCH_RANGE_SQR = 65 * 65
@@ -175,7 +85,7 @@ end
 
 player_class.Register("Bear", CLASS)
 
--- No explosion/fall damage for any bear team from non-player sources
+-- No explosion/fall damage for seekers from non-player sources
 hook.Add("EntityTakeDamage", "BearNomiscDamage", function(ent, dmginfo)
 	if not ent:IsPlayer() then return end
 	if ent:Team() ~= TEAM_BEAR then return end

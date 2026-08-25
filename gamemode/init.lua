@@ -72,7 +72,6 @@ end
 include("sv_infection.lua")    -- infection state globals + alpha/LMS/Second Wind logic
 include("sv_spectator.lua")    -- spectator system + BearSpectatorFix hook
 include("sv_deathnotice.lua")  -- GM:PlayerDeath net death notices
-include("sv_abilities.lua")    -- bear Leap + Roar abilities
 include("sv_weapons.lua")      -- weapon pickup rules + whitelist
 include("sv_commands.lua")     -- ULX admin commands
 
@@ -87,8 +86,6 @@ util.AddNetworkString("RoundAddedTime")
 util.AddNetworkString("InfectionClientHud")
 util.AddNetworkString("InfectionConvert")
 util.AddNetworkString("InfectionLMS")
-util.AddNetworkString("InfectionSecondWind")
-util.AddNetworkString("BearRoarReveal")
 util.AddNetworkString("PlayerKilledByPlayer")
 util.AddNetworkString("PlayerKilledSelf")
 util.AddNetworkString("PlayerKilled")
@@ -101,8 +98,8 @@ CreateConVar("bear_require_minplayers", "1", FCVAR_ARCHIVE, "Require minimum pla
 CreateConVar("bear_min_players", "2", FCVAR_ARCHIVE, "Minimum non-spectator players required")
 
 -- Infection system lives in sv_infection.lua (included at the top of this file).
--- It owns the round state globals (SeekerChosen, LMSTriggered, SecondWindActive, ...)
--- which the round/player lifecycle hooks below read and write.
+-- It owns the round state globals (SeekerChosen, LMSTriggered) which the round and
+-- player lifecycle hooks below read and write.
 
 -- Bear.IsBigMap and Bear.ChooseBears are gone. Both existed only to serve the pre-round
 -- bear draw: IsBigMap decided whether the map was large enough to justify a second or third
@@ -133,8 +130,6 @@ timer.Create("ModelFix", 0.5, 0, function()
 			-- here is whatever the player actually has equipped.
 			if not ply._PS_ActivePlayerModel or ply:GetModel() ~= ply._PS_ActivePlayerModel then
 				ply:SetModel(BearCFG.BearModel)
-				-- SetModel resets model scale to 1, so restore the alpha's size.
-				ply:ApplyAlphaScale(true)
 			end
 		end
 	end
@@ -397,12 +392,12 @@ function GM:OnRoundStart(num)
 
 	-- The hiding window. Everyone is loose and unmarked until it expires, then one of them
 	-- is picked. Unconditional now that this is the only round type there is.
-	self._InfectionPreAlpha = true
-	local delay = BearCFG.InfectionAlphaDelay or 12
+	self._HidingWindow = true
+	local delay = BearCFG.HideTime or 12
 	COREFW:Dbg("INFECT", "Seeker will be picked from the hiders in " .. delay .. " seconds...")
 	timer.Simple(delay, function()
 		if GAMEMODE and GAMEMODE:InRound() then
-			GAMEMODE._InfectionPreAlpha = false
+			GAMEMODE._HidingWindow = false
 			InfectionActivate()
 		end
 	end)
@@ -419,15 +414,9 @@ end
 
 function GM:OnRoundEnd(num)
 	Bear.IsBearReleased = false  -- explicit false, not nil (prevents nil-comparison edge cases)
-	SecondWindActive = false
-	SecondWindBaseHP = {}
-	self._InfectionPreAlpha = false
-	timer.Remove("InfectionSecondWindCheck")
-	timer.Remove("InfectionSecondWindRegen")
+	self._HidingWindow = false
 	timer.Remove("LMSRegen")
-	-- Clear per-round player state. IsAlpha previously leaked across rounds — a past
-	-- alpha kept the flag while playing as a victim, and the client halo has no team
-	-- gate, so they rendered with the bear aura.
+	-- Clear per-round player state.
 	-- Any collision override a special round set is dropped here, before the per-player
 	-- clear below, so the re-apply in that loop lands on the restored default rather than
 	-- on the round's override. A round ending early or erroring partway cannot leak it.
@@ -435,10 +424,6 @@ function GM:OnRoundEnd(num)
 
 	for _, p in ipairs(player.GetAll()) do
 		p:SetNWBool("IsLMS", false)
-		p:SetNWBool("IsAlpha", false)
-		p._IsAlpha = false
-		p._AlphaHasKilled = false
-		p:SetModelScale(1, 0)
 		p:ApplyCollisionRules()
 	end
 	hook.Call("OnRoundEnd", nil, num)
@@ -485,9 +470,8 @@ function GM:RoundTimerEnd()
 			-- because every round is now.
 			local survived  = ply._InfectionSurviveStart and (CurTime() - ply._InfectionSurviveStart) or 0
 			local timePts   = math.floor(survived * (BearCFG.SurvivorPointsPerSec or 1))
-			local killPts   = (ply._InfectionKills or 0) * (BearCFG.SurvivorKillPoints or 25)
 			local fullBonus = BearCFG.SurvivorFullRoundBonus or 300
-			local pts = 100 + timePts + killPts + fullBonus
+			local pts = 100 + timePts + fullBonus
 			if LMSTriggered then pts = pts + (BearCFG.InfectionLMSBonus or 200) end
 
 			if ply.PS_GivePoints then
@@ -507,7 +491,7 @@ function GM:CheckPlayerDeathRoundEnd()
 	-- Nothing to decide during the hiding window: everyone is a hider and there is no
 	-- seeker yet, so "one team left alive" is trivially true and would end the round the
 	-- instant it began.
-	if self._InfectionPreAlpha then return end
+	if self._HidingWindow then return end
 
 	local Teams = self:GetTeamAliveCounts()
 	COREFW:Dbg("ROUND", "CheckPlayerDeathRoundEnd: seekerChosen=" .. tostring(SeekerChosen))
@@ -724,13 +708,6 @@ function GM:PlayerSpawn(pl)
 	-- OnSpawn calls below — doing it here as well meant this ran BEFORE the teammate
 	-- exemption was configured and silently disabled it.
 	pl:OnSpawn()
-
-	-- Apply Second Wind speed boost to bears spawning mid-second-wind
-	if SecondWindActive and (pl:Team() == TEAM_BEAR) then
-		local boost = BearCFG.SecondWindSpeedBoost or 50
-		pl:SetRunSpeed(pl:GetRunSpeed() + boost)
-		SecondWindBaseHP[pl:SteamID()] = pl:GetMaxHealth()
-	end
 end
 
 function GM:PlayerSpawnAsSpectator(pl)
@@ -758,25 +735,16 @@ function GM:PlayerLoadout(pl)
 		return
 	end
 
-	-- Hiders. The old "normal round" branch that handed out nothing is gone along with the
-	-- mode; this is the only hider loadout there is.
-	if pl:Team() == TEAM_VICTIMS then
-		pl:StripWeapons()
-		pl:StripAmmo()
-		pl:Give("ps_empty_hands")
-		timer.Simple(2, function()
-			if not IsValid(pl) then return end
-			if pl:Team() ~= TEAM_VICTIMS then return end
-			if not pl:Alive() then return end
-			pl:Give("weapon_smg1")
-			pl:Give("weapon_shotgun")
-			pl:GiveAmmo(BearCFG.InfectionSMGAmmo or 120, "SMG1")
-			pl:GiveAmmo(BearCFG.InfectionShotgunAmmo or 32, "Buckshot")
-			pl:SelectWeapon("weapon_smg1")
-			COREFW:Dbg("INFECT", "Gave infection loadout to " .. pl:Nick())
-		end)
-		return
-	end
+	-- Hiders get exactly what seekers get: nothing but hands.
+	--
+	-- The infection round armed its victims with an SMG and a shotgun, because it was a
+	-- horde fight and the point was to hold the horde off. Hide and Seek is not a fight.
+	-- A hider who can shoot back does not hide, and a seeker who can be killed is not
+	-- something to run from -- the whole round collapses into a deathmatch that happens to
+	-- start with everyone in a cupboard.
+	pl:StripWeapons()
+	pl:StripAmmo()
+	pl:Give("ps_empty_hands")
 end
 
 function GM:PlayerSetModel(pl)
@@ -807,9 +775,6 @@ function GM:PlayerDeathThink(ply)
 		-- Store death position for respawn
 		local deathPos = ply._InfectDeathPos
 
-		-- Converts are never alphas. Must be set before Spawn() — the Bear class
-		-- reads this in OnSpawn to pick the convert branch.
-		ply._IsAlpha = false
 		ply:SetTeam(TEAM_BEAR)
 		ply:Spawn()
 
@@ -838,7 +803,6 @@ function GM:PlayerDeathThink(ply)
 	-- stays true until OnPreRoundStart clears it, so this only runs for a round that
 	-- actually got as far as having a seeker.
 	if t == TEAM_BEAR and not self:InRound() and SeekerChosen then
-		ply._IsAlpha = false
 		ply:SetTeam(TEAM_VICTIMS)
 	end
 
@@ -883,63 +847,17 @@ function GM:DoPlayerDeath(ply, attacker, dmg)
 		end
 	end
 
-	-- INFECTION: Drop ammo pickup when a bear/infected dies
-	if SeekerChosen and (ply:Team() == TEAM_BEAR) then
-		-- Track kill for attacker's survivor rewards
-		if IsValid(attacker) and attacker:IsPlayer() and attacker:Team() == TEAM_VICTIMS then
-			attacker._InfectionKills = (attacker._InfectionKills or 0) + 1
-		end
-
-		local pos = ply:GetPos() + Vector(0, 0, 10)
-		-- SMG ammo box (rare drop)
-		local smgChance = BearCFG.InfectionSMGDropChance or 35
-		if math.random(1, 100) <= smgChance then
-			local smgAmmo = ents.Create("item_ammo_smg1")
-			if IsValid(smgAmmo) then
-				smgAmmo:SetPos(pos + Vector(math.random(-20, 20), math.random(-20, 20), 0))
-				smgAmmo:Spawn()
-				smgAmmo:Activate()
-				timer.Simple(30, function() if IsValid(smgAmmo) then smgAmmo:Remove() end end)
-			end
-			COREFW:Dbg("INFECT", "SMG ammo dropped from " .. ply:Nick() .. "'s death")
-		else
-			COREFW:Dbg("INFECT", "No SMG ammo drop (roll failed) from " .. ply:Nick())
-		end
-		-- Shotgun ammo box (always drops)
-		local sgAmmo = ents.Create("item_box_buckshot")
-		if IsValid(sgAmmo) then
-			sgAmmo:SetPos(pos + Vector(math.random(-20, 20), math.random(-20, 20), 0))
-			sgAmmo:Spawn()
-			sgAmmo:Activate()
-			timer.Simple(30, function() if IsValid(sgAmmo) then sgAmmo:Remove() end end)
-		end
-		COREFW:Dbg("INFECT", "Shotgun ammo dropped at " .. tostring(pos))
-	end
-
-	-- INFECTION: Check Last Man Standing after a victim dies
+	-- Check Last Hider after a hider is caught
 	if SeekerChosen and ply:Team() == TEAM_VICTIMS then
-		-- First blood: the alpha drops to normal bear size as soon as the horde starts.
-		-- Keyed off any victim dying rather than the alpha landing the blow, so falls,
-		-- drowning, traps and suicides all count — the alpha stops being the lone
-		-- hunter the moment there is a second bear, however that happened.
-		-- The flag persists so the shrink survives the instant respawns during infection.
-		for _, p in ipairs(player.GetAll()) do
-			if p._IsAlpha and not p._AlphaHasKilled then
-				p._AlphaHasKilled = true
-				if IsValid(p) then p:ApplyAlphaScale() end
-				break
-			end
-		end
-
 		-- Award partial survival points
 		if ply._InfectionSurviveStart and ply.PS_GivePoints then
 			local survived = CurTime() - ply._InfectionSurviveStart
+			-- Time only. The per-kill term is gone with the guns: there is nothing for a
+			-- hider to kill, so it could only ever have added zero.
 			local timePts = math.floor(survived * (BearCFG.SurvivorPointsPerSec or 1))
-			local killPts = (ply._InfectionKills or 0) * (BearCFG.SurvivorKillPoints or 25)
-			local total = timePts + killPts
-			if total > 0 then
-				ply:PS_GivePoints(total)
-				ply:PS_Notify("Survived " .. math.floor(survived) .. "s (+" .. timePts .. ") + " .. (ply._InfectionKills or 0) .. " kills (+" .. killPts .. ") = +" .. total .. " points")
+			if timePts > 0 then
+				ply:PS_GivePoints(timePts)
+				ply:PS_Notify("Stayed hidden " .. math.floor(survived) .. "s! +" .. timePts .. " points")
 			end
 		end
 		ply._InfectionSurviveStart = nil
@@ -966,30 +884,6 @@ end
 function GM:GetFallDamage(ply, speed)
 	return self.RealisticFallDamage and speed / 8 or 10
 end
-
--- Infection weapon damage: victims deal extra damage, shotgun has distance falloff
-hook.Add("EntityTakeDamage", "InfectionDamageBuff", function(target, dmginfo)
-	if not SeekerChosen then return end
-	local attacker = dmginfo:GetAttacker()
-	if not IsValid(attacker) or not attacker:IsPlayer() then return end
-	if attacker:Team() ~= TEAM_VICTIMS then return end
-	if not IsValid(target) or not target:IsPlayer() then return end
-	if target:Team() ~= TEAM_BEAR then return end
-
-	-- Shotgun distance falloff: full damage <=128u, drops to 15% at 1024u+
-	local wep = attacker:GetActiveWeapon()
-	if IsValid(wep) and wep:GetClass() == "weapon_shotgun" then
-		local dist = attacker:GetPos():Distance(target:GetPos())
-		local falloff = 1.0
-		if dist > 128 then
-			falloff = math.Clamp(1.0 - ((dist - 128) / 896), 0.15, 1.0)
-		end
-		dmginfo:ScaleDamage(falloff)
-	end
-
-	local mul = BearCFG.InfectionDamageMul or 2.0
-	dmginfo:ScaleDamage(mul)
-end)
 
 function GM:PlayerShouldTakeDamage(ply, attacker)
 	if self.NoPlayerSelfDamage and IsValid(attacker) and ply == attacker then return false end

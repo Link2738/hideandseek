@@ -37,7 +37,6 @@ else
 			"plugins/sh_crouch_climb.lua",
 			"plugins/sh_chat_tags.lua",
 			"plugins/sh_ladder_boost.lua",
-			"plugins/sh_bear_traitor.lua",
 		}
 		for _, path in ipairs(knownPlugins) do
 			local ok = pcall(include, path)

@@ -272,30 +272,6 @@ function GM:AddPlayerAction(...)
 	g_DeathNotify:AddItem(pnl)
 end
 
--- ============================================================================
--- BEAR ROAR REVEAL EFFECT
--- ============================================================================
-
-local RoarRevealedPlayers = {}
-local RoarRevealEndTime = 0
-
-net.Receive("BearRoarReveal", function()
-	local duration = net.ReadFloat()
-	local count = net.ReadUInt(8)
-	-- Stored as a set keyed by entity, not a list. The halo hook tests membership once per
-	-- player per frame; as a list that was a nested scan, so a roar with 20 revealed on a
-	-- 30-player server cost up to 600 comparisons every frame it was active.
-	RoarRevealedPlayers = {}
-	for i = 1, count do
-		local ent = net.ReadEntity()
-		if IsValid(ent) then RoarRevealedPlayers[ent] = true end
-	end
-	RoarRevealEndTime = CurTime() + duration
-
-	-- Screen pulse effect for the bear who roared
-	surface.PlaySound("npc/zombie/zombie_voice_idle1.wav")
-end)
-
 -- Victim-reveal colour, oscillating between two hues rather than pulsing alpha.
 --
 -- A single colour can always lose against some background; two colours far apart in the
@@ -315,8 +291,6 @@ end)
 -- visible list and stores per-player entries into outlineColour, which PrePlayerDraw consumes
 -- later in the frame, so a group's contents must stay intact past the call that received
 -- them. Two groups sharing one table would overwrite each other.
-HaloVis_Roar  = HaloVis_Roar  or {}
-HaloOcc_Roar  = HaloOcc_Roar  or {}
 HaloVis_LMS   = HaloVis_LMS   or {}
 HaloOcc_LMS   = HaloOcc_LMS   or {}
 HaloVis_Timed = HaloVis_Timed or {}
@@ -331,10 +305,9 @@ HaloOcc_Bears = HaloOcc_Bears or {}
 -- outlineColour keyed by player, and PrePlayerDraw reads it back later in the frame. Two
 -- groups sharing one scratch would let the second silently repaint the first.
 --
--- Four of them because all four groups can be populated together — a Last Man Standing
--- victim during infection with a roar active sees bears through walls, bears in line of
--- sight, revealed victims, and the endgame wallhack, at different oscillation speeds.
-local auraColRoar  = Color(255, 255, 255, 255)
+-- Three of them because all three groups can be populated together — a Last Man Standing
+-- victim sees bears through walls, bears in line of sight, and the endgame wallhack, at
+-- different oscillation speeds.
 local auraColTimed = Color(255, 255, 255, 255)
 local auraColBears = Color(255, 255, 255, 255)
 local auraColLMS   = Color(255, 255, 255, 255)
@@ -451,8 +424,8 @@ local drawingAura = false
 
 -- Shell thickness, ADDED to whatever the model is already scaled to — not multiplied.
 --
--- Multiplying ties the rim to the model's own size, so an alpha bear at 1.25 gets a 25%
--- thicker outline than a normal one and a 200% powerup gets double. Adding a constant
+-- Multiplying ties the rim to the model's own size, so a player scaled to 1.25 gets a 25%
+-- thicker outline than one at 1.0 and a 200% powerup gets double. Adding a constant
 -- keeps the rim the same thickness on everything, whatever it has been scaled to.
 -- Player-set, clamped in cl_config.lua. See there for why the ceiling on it is a gameplay
 -- concern rather than a cosmetic one.
@@ -535,7 +508,7 @@ function Bear.DrawOutlineAura(e, col)
 	-- draws at normal size — which is why this rendered as red inside the body instead of
 	-- a rim around it.
 	--
-	-- Restored immediately, so the alpha bear's own use of model scale is untouched: the
+	-- Restored immediately, so any other use of model scale is untouched: the
 	-- engine's real draw a moment later sees the original value.
 	-- Scaled about the pelvis, not the entity origin.
 	--
@@ -730,8 +703,6 @@ local function CollectAuraGroups()
 	end
 
 	-- Early exit: nothing to draw?
-	local roarActive = (now <= RoarRevealEndTime)
-
 	-- Halo state tracing. This hook runs every frame, so only log when something
 	-- actually flips — otherwise it's 60 lines a second and useless. Gives a timeline of
 	-- which reveal was active when, which is the only way to tell "not working" apart
@@ -741,34 +712,28 @@ local function CollectAuraGroups()
 	-- comparing after meant a string.format plus seven tostring calls every frame just to
 	-- decide the line was identical to the last one and throw it away.
 	if BearCFG and BearCFG.Debug then
-		local isAlpha = me:GetNWBool("IsAlpha", false)
 		local secsLeft = timeLeft and math.floor(timeLeft) or -1
 
 		if isInfection ~= BearHaloDbg_Infection
 			or isBear ~= BearHaloDbg_Bear
-			or isAlpha ~= BearHaloDbg_Alpha
 			or isLMS ~= BearHaloDbg_LMS
-			or roarActive ~= BearHaloDbg_Roar
 			or showTimedWH ~= BearHaloDbg_Timed
 			or secsLeft ~= BearHaloDbg_Secs
 		then
 			BearHaloDbg_Infection = isInfection
 			BearHaloDbg_Bear      = isBear
-			BearHaloDbg_Alpha     = isAlpha
 			BearHaloDbg_LMS       = isLMS
-			BearHaloDbg_Roar      = roarActive
 			BearHaloDbg_Timed     = showTimedWH
 			BearHaloDbg_Secs      = secsLeft
 
 			COREFW:Dbg("HALO", string.format(
-				"infection=%s bear=%s alpha=%s lms=%s roar=%s timedWH=%s timeLeft=%d",
+				"infection=%s bear=%s lms=%s timedWH=%s timeLeft=%d",
 				tostring(isInfection and true or false), tostring(isBear),
-				tostring(isAlpha), tostring(isLMS),
-				tostring(roarActive), tostring(showTimedWH), secsLeft))
+				tostring(isLMS), tostring(showTimedWH), secsLeft))
 		end
 	end
 
-	if not roarActive and not isLMS and not showTimedWH and not showBears then return end
+	if not isLMS and not showTimedWH and not showBears then return end
 
 	-- Single pass over all players, partitioned by line of sight as it goes.
 	--
@@ -785,7 +750,6 @@ local function CollectAuraGroups()
 	-- Eight reused tables rather than four. They cannot be shared across groups: the outline
 	-- pass keeps what it is handed until PrePlayerDraw reads it back later in the frame, so
 	-- a second group writing into the same table would overwrite the first.
-	local roarVis,  roarOcc  = HaloVis_Roar,  HaloOcc_Roar
 	local lmsVis,   lmsOcc   = HaloVis_LMS,   HaloOcc_LMS
 	local timedVis, timedOcc = HaloVis_Timed, HaloOcc_Timed
 	local bearVis,  bearOcc  = HaloVis_Bears, HaloOcc_Bears
@@ -795,7 +759,6 @@ local function CollectAuraGroups()
 	local maxRange = BearClientCFG.OutlineMaxRange
 	local maxRangeSqr = maxRange * maxRange
 
-	local nRoarV, nRoarO   = 0, 0
 	local nLMSV,  nLMSO    = 0, 0
 	local nTimedV, nTimedO = 0, 0
 	local nBearV, nBearO   = 0, 0
@@ -816,12 +779,11 @@ local function CollectAuraGroups()
 
 		-- Which groups is this player in at all? Worked out before the trace so a player
 		-- in no group never costs one.
-		local inRoar  = roarActive and RoarRevealedPlayers[p]
 		local inLMS   = isLMS and pIsBear
 		local inTimed = showTimedWH and pTeam == TEAM_VICTIMS
 		local inBears = showBears and pIsBear
 
-		if not (inRoar or inLMS or inTimed or inBears) then continue end
+		if not (inLMS or inTimed or inBears) then continue end
 
 		-- Tested once per player, reused across every group they appear in.
 		local visible = not IsOccluded(viewPos, eyePos, p)
@@ -831,21 +793,13 @@ local function CollectAuraGroups()
 		-- paint a solid silhouette over someone standing in the open — louder than the
 		-- outline it replaced, and a wallhack handed out for being far away.
 		--
-		-- Occluded players are untouched, so no through-wall reveal loses range. Nor does
-		-- the roar: it only ever reveals players within BearRoarRadius of the bear doing
-		-- the roaring, and that bear is the viewer, so its targets are inside this cut
-		-- already unless the two values are set apart.
+		-- Occluded players are untouched, so no through-wall reveal loses range.
 		--
 		-- Measured from viewPos, not the player's eyes — apparent size is a property of
 		-- the camera, and in third person those are not the same place.
 		if visible and maxRangeSqr > 0
 			and viewPos:DistToSqr(p:GetPos()) > maxRangeSqr then
 			continue
-		end
-
-		if inRoar then
-			if visible then nRoarV = nRoarV + 1 roarVis[nRoarV] = p
-			else            nRoarO = nRoarO + 1 roarOcc[nRoarO] = p end
 		end
 
 		if inLMS then
@@ -866,8 +820,6 @@ local function CollectAuraGroups()
 
 	-- Trim whatever the previous frame left past the new counts. Without this a group that
 	-- shrinks keeps drawing on stale entries, since the tables are reused.
-	for i = nRoarV  + 1, #roarVis  do roarVis[i]  = nil end
-	for i = nRoarO  + 1, #roarOcc  do roarOcc[i]  = nil end
 	for i = nLMSV   + 1, #lmsVis   do lmsVis[i]   = nil end
 	for i = nLMSO   + 1, #lmsOcc   do lmsOcc[i]   = nil end
 	for i = nTimedV + 1, #timedVis do timedVis[i] = nil end
@@ -880,25 +832,24 @@ local function CollectAuraGroups()
 	-- the reveal, or the gate blocked it), versus it populated and nothing rendered (a
 	-- draw problem). Totals rather than the visible/occluded split, since the split moves
 	-- constantly as people walk around and would log every frame.
-	local nRoar  = nRoarV  + nRoarO
 	local nLMS   = nLMSV   + nLMSO
 	local nTimed = nTimedV + nTimedO
 	local nBears = nBearV  + nBearO
 
 	if BearCFG and BearCFG.Debug then
-		if nRoar ~= BearHaloDbg_NRoar or nLMS ~= BearHaloDbg_NLMS
+		if nLMS ~= BearHaloDbg_NLMS
 			or nTimed ~= BearHaloDbg_NTimed or nBears ~= BearHaloDbg_NBears
 		then
-			BearHaloDbg_NRoar, BearHaloDbg_NLMS = nRoar, nLMS
+			BearHaloDbg_NLMS = nLMS
 			BearHaloDbg_NTimed, BearHaloDbg_NBears = nTimed, nBears
-			COREFW:Dbg("HALO", string.format("groups: roar=%d lmsBears=%d timedVictims=%d bears=%d",
-				nRoar, nLMS, nTimed, nBears))
+			COREFW:Dbg("HALO", string.format("groups: lmsBears=%d timedVictims=%d bears=%d",
+				nLMS, nTimed, nBears))
 		end
 	end
 
-	if nRoar + nLMS + nTimed + nBears == 0 then return end
+	if nLMS + nTimed + nBears == 0 then return end
 
-	return nRoarV, nRoarO, nLMSV, nLMSO, nTimedV, nTimedO, nBearV, nBearO, bearWallhack, now, timeLeft
+	return nLMSV, nLMSO, nTimedV, nTimedO, nBearV, nBearO, bearWallhack, now, timeLeft
 end
 
 -- Walks the groups and hands each one to `draw` with its colour.
@@ -908,14 +859,6 @@ end
 -- the split, with visible members getting the outline and occluded ones the silhouette. A
 -- group with wallhack off is an outline-only group.
 local function ForEachAuraGroup(a, draw)
-	if a.nRoarV + a.nRoarO > 0 then
-		-- Roar reveal. Cycles faster than the endgame wallhack below, since a roar only
-		-- lasts a few seconds and needs to register immediately. If the player has turned
-		-- the reveal pulse off, both simply sit on the first colour.
-		local col = RevealColour(auraColRoar, a.now, 5)
-		draw(HaloVis_Roar, a.nRoarV, HaloOcc_Roar, a.nRoarO, col, true)
-	end
-
 	if a.nLMSV + a.nLMSO > 0 then
 		-- LMS perk: the last victim standing sees every bear through walls. This is the
 		-- only way a victim gets that.
@@ -923,16 +866,14 @@ local function ForEachAuraGroup(a, draw)
 	end
 
 	if a.nTimedV + a.nTimedO > 0 then
-		-- Endgame wallhack. Same colours as the roar so the two read as one mechanic, but
-		-- cycling faster in the final 15s to signal the closing window.
+		-- Endgame wallhack, cycling faster in the final 15s to signal the closing window.
 		local speed = (a.timeLeft or 60) <= 15 and 6 or 3
 		local col = RevealColour(auraColTimed, a.now, speed)
 		draw(HaloVis_Timed, a.nTimedV, HaloOcc_Timed, a.nTimedO, col, true)
 	end
 
 	if a.nBearV + a.nBearO > 0 then
-		-- One aura for every bear, in every live round. The alpha is told apart by size,
-		-- not colour.
+		-- One aura for every bear, in every live round.
 		--
 		-- Its own scratch rather than sharing the LMS one: a Last Man Standing victim during
 		-- infection populates both groups in the same frame, and the colour is held by
@@ -966,12 +907,11 @@ hook.Add("Think", "BearAuraCollect", function()
 	-- turning into permanent invisible failure is the worst shape a bug can have.
 	drawingAura = false
 
-	local rV, rO, lV, lO, tV, tO, bV, bO, bearWH, now, timeLeft = CollectAuraGroups()
+	local lV, lO, tV, tO, bV, bO, bearWH, now, timeLeft = CollectAuraGroups()
 
-	auraActive = rV ~= nil
+	auraActive = lV ~= nil
 	if not auraActive then return end
 
-	aura.nRoarV, aura.nRoarO   = rV, rO
 	aura.nLMSV,  aura.nLMSO    = lV, lO
 	aura.nTimedV, aura.nTimedO = tV, tO
 	aura.nBearV, aura.nBearO   = bV, bO
@@ -1027,62 +967,6 @@ hook.Add("PrePlayerDraw", "BearAuraOutline", function(ply)
 	Bear.DrawOutlineAura(ply, col)
 end)
 
--- Bear ability cooldown HUD
-local clientLeapCD = 0
-local clientRoarCD = 0
-
-hook.Add("KeyPress", "BearAbilityCDTrack", function(ply, key)
-	if ply ~= LocalPlayer() then return end
-	if ply:Team() ~= TEAM_BEAR then return end
-	if not ply:Alive() then return end
-	if not (Bear and Bear.IsInfectionRound) then return end
-
-	if key == IN_ATTACK2 and CurTime() >= clientLeapCD then
-		clientLeapCD = CurTime() + (BearCFG.BearLeapCooldown or 8)
-	elseif key == IN_USE and CurTime() >= clientRoarCD then
-		clientRoarCD = CurTime() + (BearCFG.BearRoarCooldown or 15)
-	end
-end)
-
-hook.Add("HUDPaint", "BearAbilityHUD", function()
-	local ply = LocalPlayer()
-	if not IsValid(ply) or not ply:Alive() then return end
-	if ply:Team() ~= TEAM_BEAR then return end
-	if not (Bear and Bear.IsInfectionRound) then return end
-
-	local sw, sh = ScrW(), ScrH()
-	local boxW, boxH = 180, 60
-	local boxX = sw - boxW - 20
-	local boxY = sh - boxH - 80
-
-	draw.RoundedBox(8, boxX, boxY, boxW, boxH, Color(10, 10, 18, 200))
-
-	-- Leap display
-	local leapRemain = math.max(0, clientLeapCD - CurTime())
-	local leapTxt, leapClr
-	if leapRemain > 0 then
-		leapTxt = string.format("LEAP [RMB] %.1fs", leapRemain)
-		leapClr = Color(180, 80, 80, 255)
-	else
-		leapTxt = "LEAP [RMB] READY"
-		leapClr = Color(100, 220, 100, 255)
-	end
-
-	-- Roar display
-	local roarRemain = math.max(0, clientRoarCD - CurTime())
-	local roarTxt, roarClr
-	if roarRemain > 0 then
-		roarTxt = string.format("ROAR [E] %.1fs", roarRemain)
-		roarClr = Color(180, 80, 80, 255)
-	else
-		roarTxt = "ROAR [E] READY"
-		roarClr = Color(100, 220, 100, 255)
-	end
-
-	draw.SimpleText(leapTxt, "BearHUD_Tiny", boxX + boxW / 2, boxY + 16, leapClr, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-	draw.SimpleText(roarTxt, "BearHUD_Tiny", boxX + boxW / 2, boxY + 40, roarClr, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-end)
-
 -- ============================================================================
 -- INFECTION CLIENT EFFECTS
 -- ============================================================================
@@ -1091,8 +975,6 @@ local InfectionFlashAlpha = 0
 local LMSFlashAlpha = 0
 local LMSName = nil
 local LMSShowTime = 0
-local SecondWindShowTime = 0
-local SecondWindFlashAlpha = 0
 
 -- Infection round start — dramatic red flash
 net.Receive("InfectionClientHud", function()
@@ -1151,13 +1033,6 @@ hook.Add("PostPlayerDeath", "ClearLMSOnDeath", function()
 	LMS_IsMe = false
 end)
 
--- Second Wind announcement
-net.Receive("InfectionSecondWind", function()
-	SecondWindShowTime = CurTime() + 4
-	SecondWindFlashAlpha = 200
-	surface.PlaySound("ambient/energy/whiteflash.wav")
-end)
-
 -- Scratch colours for the effects below. Reused rather than rebuilt, because these run every
 -- frame while an effect is up, and each of them has an alpha that changes per frame while
 -- its rgb comes from a player-set palette entry.
@@ -1213,29 +1088,6 @@ hook.Add("HUDPaint", "InfectionScreenEffects", function()
 		if LMSFlashAlpha > 1 and flash > 0 then
 			draw.RoundedBox(0, 0, 0, sw, sh,
 				FxColour(fxGlow, BearClientCFG.LMSGlow, math.floor(LMSFlashAlpha * 0.3 * flash)))
-		end
-	end
-
-	-- Second Wind banner
-	if CurTime() < SecondWindShowTime then
-		SecondWindFlashAlpha = Lerp(FrameTime() * 2, SecondWindFlashAlpha, 0)
-
-		local remaining = SecondWindShowTime - CurTime()
-		local alpha = math.Clamp(remaining * 80, 0, 255)
-		local bannerH = 64
-		local bannerY = sh * 0.28
-
-		draw.RoundedBox(8, sw * 0.15, bannerY, sw * 0.7, bannerH,
-			FxColour(fxBanner, BearClientCFG.BannerBG, alpha * 0.85))
-		draw.SimpleText("SECOND WIND", "BearHUD_Big", sw / 2, bannerY + 16,
-			FxColour(fxTitle, BearClientCFG.SecondWindTitle, alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		draw.SimpleText("The bears surge with rage!", "BearHUD_Medium", sw / 2, bannerY + 44,
-			FxColour(fxSub, BearClientCFG.SecondWindSubtitle, alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-
-		-- Orange glow flash
-		if SecondWindFlashAlpha > 1 and flash > 0 then
-			draw.RoundedBox(0, 0, 0, sw, sh,
-				FxColour(fxGlow, BearClientCFG.SecondWindGlow, math.floor(SecondWindFlashAlpha * 0.25 * flash)))
 		end
 	end
 

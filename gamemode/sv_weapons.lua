@@ -1,8 +1,11 @@
 --[[
-	Bear vs. Victims v2 - Weapon Pickup Rules
-	Split out of init.lua (pure code-motion; no behaviour change).
-	The whitelist locals live here with the function that uses them, so nothing crosses
-	an include boundary.
+	Hide and Seek - Weapon Pickup Rules
+
+	Nobody picks up a gun. The only weapons in play are the hands SWEP and whatever
+	PointShop SWEPs a player owns, so the whitelist below is the entire rule: if it is a
+	shop item or a ps_ SWEP it is allowed, and everything else is refused whatever team
+	asks. The map's own weapon spawns are removed at round start anyway; this is what stops
+	a stray one being picked up in between.
 ]]
 
 -- Static whitelist for SWEPs that aren't PointShop items (rarely needed)
@@ -30,22 +33,9 @@ end
 function GM:PlayerCanPickupWeapon(ply, wep)
 	if not IsValid(ply) or not IsValid(wep) then return false end
 	local class = wep:GetClass()
-	local t = ply:Team()
 
 	-- Allow any equipped PointShop SWEP (dynamic, no manual whitelist needed)
 	if IsWhitelistedWeapon(ply, class) then return true end
-
-	-- Bears/infected NEVER pick up weapons
-	if t == TEAM_BEAR then return false end
-
-	-- Normal rounds: victims can't pick up weapons
-	if not SeekerChosen then return false end
-
-	-- Infection rounds: victims can only pick up SMG, shotgun, and ammo entities
-	if t == TEAM_VICTIMS then
-		if class == "weapon_smg1" or class == "weapon_shotgun" then return true end
-		return false
-	end
 
 	return false
 end

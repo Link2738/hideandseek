@@ -84,50 +84,24 @@ BearCFG.ShortTauntPoints  = 5
 BearCFG.LongTauntPoints   = 10
 BearCFG.PSkey             = KEY_F8
 
--- Infection system
-BearCFG.InfectionChance       = 25      -- % chance each round is an infection round (1-100)
-BearCFG.InfectionCooldown     = 1       -- minimum rounds between infection rounds (0 = can happen back-to-back)
-BearCFG.InfectionGuarantee    = 4       -- guarantee an infection round every N rounds (0 = never force)
-BearCFG.InfectionAlphaHP      = 200     -- Alpha infected (original bear) health
-BearCFG.InfectionAlphaSpeed   = 350     -- Alpha infected run speed
-BearCFG.InfectionAlphaScale        = 1.25 -- alpha model scale before its first kill
-BearCFG.InfectionAlphaScaleShrunk  = 1.0  -- alpha model scale after first blood (= normal bear)
-BearCFG.InfectionAlphaShrinkTime   = 0.5  -- seconds the shrink lerp takes
-BearCFG.InfectionConvertHP    = 100     -- Converted infected health
-BearCFG.InfectionConvertSpeed = 300     -- Converted infected run speed
-BearCFG.InfectionConvertDelay = 3       -- seconds before a newly-converted infected can catch
-BearCFG.InfectionAlphaDelay   = 12      -- seconds into the round before alpha emerges from the crowd
-BearCFG.InfectionLMSBonus     = 400     -- bonus points for Last Man Standing
-BearCFG.InfectionLMSPerBear   = 15      -- additional bonus points per alive bear when LMS triggers
-BearCFG.InfectionLMSSpeedBoost = 40      -- extra run speed for LMS
-BearCFG.InfectionLMSHP         = 200     -- health given to LMS
-BearCFG.InfectionLMSRegen      = 3       -- HP regen per second for LMS
+-- Round shape
+BearCFG.HideTime              = 12      -- seconds everyone gets to hide before the seeker is picked
+BearCFG.InfectionConvertHP    = 100     -- seeker health
+BearCFG.InfectionConvertSpeed = 300     -- seeker run speed
+BearCFG.InfectionConvertDelay = 3       -- seconds before a newly-caught seeker can catch
+
+-- Last Hider
+BearCFG.InfectionLMSBonus     = 400     -- bonus points for being the last hider at the buzzer
+BearCFG.InfectionLMSPerBear   = 15      -- additional bonus points per alive seeker when it triggers
+BearCFG.InfectionLMSSpeedBoost = 40      -- extra run speed for the last hider
+BearCFG.InfectionLMSHP         = 200     -- health given to the last hider
+BearCFG.InfectionLMSRegen      = 3       -- HP regen per second for the last hider
 BearCFG.InfectionLMSRegenCap   = 200     -- max HP the regen can reach
-BearCFG.InfectionDamageMul    = 2.0     -- damage multiplier for victim weapons during infection
-BearCFG.InfectionSMGAmmo      = 60      -- starting SMG ammo for victims in infection
-BearCFG.InfectionShotgunAmmo  = 32      -- starting shotgun ammo for victims in infection
-BearCFG.InfectionSMGDropChance = 35     -- % chance a bear death drops SMG ammo (0-100)
 
--- Survivor rewards: points for lasting during infection
-BearCFG.SurvivorPointsPerSec   = 1       -- points per second survived during infection
-BearCFG.SurvivorFullRoundBonus = 300     -- bonus for surviving the FULL infection round
-BearCFG.SurvivorKillPoints     = 25      -- bonus for each bear kill during infection
+-- Survivor rewards: points for staying hidden
+BearCFG.SurvivorPointsPerSec   = 1       -- points per second spent hidden
+BearCFG.SurvivorFullRoundBonus = 300     -- bonus for lasting the whole round
 
--- Second Wind: bears get a buff in the last minute if they're outnumbered
-BearCFG.SecondWindTime         = 60     -- seconds before round end to check for second wind
-BearCFG.SecondWindRatio        = 0.4    -- bear ratio threshold (bears/total alive). Below this = triggered
-BearCFG.SecondWindSpeedBoost   = 50     -- extra run speed added to all bears
-BearCFG.SecondWindHPRegen      = 5      -- HP regenerated per second during second wind
-BearCFG.SecondWindMaxHP        = 50     -- max bonus HP bears can regen above their class HP
-
--- Bear abilities
-BearCFG.BearLeapForce          = 200    -- upward + forward launch force for leap
-BearCFG.BearLeapCooldown       = 8      -- seconds between leaps
-BearCFG.BearRoarCooldown       = 15     -- seconds between roars
-BearCFG.BearRoarRadius         = 2000   -- units: reveals victims within this range
-                                        -- 800 was roughly a large room; 2000 covers most
-                                        -- of a mid-size map from a central position.
-BearCFG.BearRoarRevealTime     = 4      -- seconds victims are highlighted after roar
 
 -- Weapon whitelist: SWEPs that bypass pickup restrictions (e.g. pointshop items)
 -- Add classnames like "weapon_myswep" here. Anything prefixed "ps_" is auto-allowed.
