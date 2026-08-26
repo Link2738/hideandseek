@@ -149,6 +149,9 @@ HASCFG.WeaponWhitelist = {
 
 -- Non-player damage suppression (map trigger_hurt, env_fire, world, etc.)
 -- Set true to BLOCK that damage type from all non-player sources.
+-- Falls cost jump power and stamina rather than health -- see GM:GetFallDamage. True here
+-- turns that off entirely, which is what a map built around dropping off things wants.
+HASCFG.SuppressFallDamage        = false
 HASCFG.SuppressTriggerHurt       = true   -- trigger_hurt brush zones (incl. water kill zones)
 HASCFG.SuppressFireDamage        = true   -- env_fire / ignite
 HASCFG.SuppressExplosionDamage   = false  -- explosion damage from non-player sources

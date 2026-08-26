@@ -1,6 +1,7 @@
 if not SERVER then return end
 
 return {
+	SuppressFallDamage      = false,  -- the limp and stamina hit from a hard landing
 	SuppressTriggerHurt     = false,  -- trigger_hurt brush zones (incl. water kill zones)
 	SuppressFireDamage      = true,   -- env_fire / ignite
 	SuppressExplosionDamage = true,  -- explosion damage from non-player sources

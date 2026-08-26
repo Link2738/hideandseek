@@ -7,6 +7,7 @@
 	  Return a table with ONLY the HASCFG keys you want to override.
 	  Any key not listed here falls back to sh_config.lua defaults.
 	  Recognised keys (all match HASCFG field names in sh_config.lua):
+	    SuppressFallDamage
 	    SuppressTriggerHurt
 	    SuppressFireDamage
 	    SuppressExplosionDamage
