@@ -179,22 +179,6 @@ function HASClientCFG.Set(key, value)
 	end
 end
 
--- Push the chosen hider colour to the server.
---
--- The one setting the server needs to know about. Everything else in here only changes what
--- this client draws, but the last hider's trail is a server-side entity -- one colour for
--- everybody -- so it can only wear a colour somebody has told the server about. This is the
--- player saying what THEIR trail should look like, not what they want other people's to be.
-function HASClientCFG.PushHiderColour()
-	local c = HASClientCFG.RevealColourA
-	if not c then return end
-	net.Start("HAS_HiderColour")
-		net.WriteUInt(c.r, 8)
-		net.WriteUInt(c.g, 8)
-		net.WriteUInt(c.b, 8)
-	net.SendToServer()
-end
-
 function HASClientCFG.Get(key)
 	return HASClientCFG[key]
 end
@@ -251,9 +235,6 @@ function HASClientCFG.Save()
 		defaults = Snapshot(),
 		custom   = CustomOnly(),
 	}, true))
-
-	-- The trail colour lives server-side, so a save has to tell it.
-	HASClientCFG.PushHiderColour()
 end
 
 function HASClientCFG.Load()
@@ -277,9 +258,3 @@ function HASClientCFG.Load()
 end
 
 HASClientCFG.Load()
-
--- Once on join, so a player who has never opened the appearance menu still has their colour
--- on the server rather than falling back to the shipped default.
-hook.Add("InitPostEntity", "HAS_PushHiderColour", function()
-	timer.Simple(3, HASClientCFG.PushHiderColour)
-end)

@@ -53,6 +53,9 @@ COREFW:Dbg("INIT", "cl_init.lua: cl_teamselect.lua loaded")
 include("libs/cl_movement.lua")
 COREFW:Dbg("INIT", "cl_init.lua: cl_movement.lua loaded")
 
+include("libs/cl_trail.lua")
+COREFW:Dbg("INIT", "cl_init.lua: cl_trail.lua loaded")
+
 -- Load client lib files (cl_*.lua)
 -- Folder derived, not written down — see the note in init.lua.
 local FOLDER = string.Replace(GM.Folder or "hideandseek", "gamemodes/", "")

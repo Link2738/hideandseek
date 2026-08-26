@@ -385,57 +385,25 @@ function GM:CheckLastHider(excludePlayer)
 	HAS.GiveHiderTrail(last)
 end
 
--- The last hider's own chosen hider colour, sent up from their client.
+-- Marking the last hider.
 --
--- The trail is a server-side entity, so it is one colour for everybody -- it cannot be the
--- viewer's preference the way the outline is. What it CAN be is the hider's own, which is
--- what the reference gamemode does with has_hidercolor, and it is the better reading
--- anyway: the trail is that player's mark, so it should look like the colour they picked.
-util.AddNetworkString("HAS_HiderColour")
-
-net.Receive("HAS_HiderColour", function(_, ply)
-	if not IsValid(ply) then return end
-	local r, g, b = net.ReadUInt(8), net.ReadUInt(8), net.ReadUInt(8)
-	ply._HiderColour = Color(r, g, b)
-
-	-- Applies immediately if they are already trailing, so changing it in the appearance
-	-- menu mid-round is visible rather than waiting for the next time they are last.
-	if IsValid(ply.HiderTrail) then HAS.GiveHiderTrail(ply) end
-end)
-
--- The last hider's trail.
+-- A networked bool and nothing else. The trail itself is drawn on each client, in that
+-- client's own chosen hider colour -- see libs/cl_trail.lua.
 --
--- Server-side, so every client renders it without any of the aura's per-frame collection,
--- occlusion tracing and render-state juggling. One call, and the engine does the rest.
+-- It was a server-side util.SpriteTrail, which cannot work: a server entity has ONE colour
+-- for the whole server, so "the colour each player picked" is not something it can express.
+-- Everything else that marks a player in this gamemode is drawn per viewer for exactly this
+-- reason, and the trail is no different.
 function HAS.GiveHiderTrail(ply)
 	if not HASCFG.LastHiderTrail then return end
 	if not IsValid(ply) then return end
-
-	HAS.KillHiderTrail(ply)
-	ply.HiderTrail = util.SpriteTrail(ply, 0,
-		ply._HiderColour or HASCFG.LastHiderTrailColour,
-		true, 8, 0, 1.75, 0.01, "trails/laser.vmt")
+	ply:SetNWBool("HAS_Trailing", true)
 end
 
--- Killing it takes both calls, in this order.
---
--- Fire("Kill") tells the engine to stop the sprite; Remove() drops the entity. Doing only
--- the second leaves the trail hanging in the world with nothing attached to it, which is
--- the failure the reference implementation guards against in all four places it removes
--- one -- and it is not obvious enough to be safe to rediscover, so it lives in one function
--- that every caller goes through.
 function HAS.KillHiderTrail(ply)
-	if not IsValid(ply) or not IsValid(ply.HiderTrail) then
-		if IsValid(ply) then ply.HiderTrail = nil end
-		return
-	end
-	ply.HiderTrail:Fire("Kill", 0, 0)
-	ply.HiderTrail:Remove()
-	ply.HiderTrail = nil
+	if IsValid(ply) then ply:SetNWBool("HAS_Trailing", false) end
 end
 
--- Every way the trail can stop being wanted. Caught is handled where the catch is, in
--- init.lua's PlayerDeathThink.
 hook.Add("PlayerDisconnected", "HAS_TrailCleanup", function(ply) HAS.KillHiderTrail(ply) end)
 hook.Add("OnRoundEnd", "HAS_TrailCleanup", function()
 	for _, p in ipairs(player.GetAll()) do HAS.KillHiderTrail(p) end

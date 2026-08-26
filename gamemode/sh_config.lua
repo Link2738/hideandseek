@@ -128,8 +128,9 @@ HASCFG.ClickRange = 100
 -- Last hider. A trail and nothing else: see GM:CheckLastHider for why the HP, speed,
 -- regen and through-wall reveal that used to come with this are gone.
 HASCFG.LastHiderBonus      = 400            -- bonus points for surviving to the buzzer as the last one
-HASCFG.LastHiderTrail      = true           -- leave a trail behind the last hider
-HASCFG.LastHiderTrailColour = Color(255, 80, 80)
+-- Leave a trail behind the last hider. Its COLOUR is not here: each player sees it in the
+-- hider colour they chose in the appearance menu, so there is no single value to set.
+HASCFG.LastHiderTrail      = true
 
 -- Seekers see hiders through walls in the closing seconds. Off: the round timer already
 -- ends a stalled round, and a wallhack is a heavy answer to somebody wedged in a vent.
