@@ -161,14 +161,42 @@ local function BuildAuraPreview(parent, w, h)
 	return root
 end
 
--- The infection banners and the screen flash.
---
--- Both banners at once, deliberately: they share BannerBG and differ only in their title
--- colour, so the thing actually worth checking is whether they stay distinguishable from each
--- other, which one at a time cannot show.
--- BuildCatchPreview is gone with the banner it previewed. The Aura preview is the only one
--- left, which is right: the outline is the only thing this gamemode draws that a player can
--- recolour.
+-- Turns the client config's flat setting list into the sections the appearance host draws.
+local function BuildSections()
+	local order, buckets = {}, {}
+
+	for _, s in ipairs(HASClientCFG.GetSettings()) do
+		if not buckets[s.section] then
+			buckets[s.section] = {}
+			order[#order + 1] = s.section
+		end
+
+		local key = s.key
+		local row = { label = s.label, type = s.type }
+
+		row.get = function() return HASClientCFG[key] end
+
+		-- A colour row is get-only by contract: it returns the LIVE table and the host writes
+		-- channels into it in place, which is what makes the aura pick a change up on the next
+		-- frame. Sliders and toggles hold values rather than tables, so those need a setter.
+		if s.type ~= "color" then
+			row.set = function(v) HASClientCFG.Set(key, v) end
+			row.min, row.max, row.decimals = s.min, s.max, s.decimals
+		end
+
+		local bucket = buckets[s.section]
+		bucket[#bucket + 1] = row
+	end
+
+	local out = {}
+	for _, name in ipairs(order) do
+		out[#out + 1] = { name = name, rows = buckets[name] }
+	end
+	return out
+end
+
+-- BuildCatchPreview is gone with the banner it previewed. Aura is the only preview left,
+-- which is right: the outline is the only thing this gamemode draws that a player recolours.
 
 hook.Add("PS_CollectAppearanceProviders", "HideAndSeekAppearance", function(add)
 	add({
