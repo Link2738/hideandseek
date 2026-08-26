@@ -1,30 +1,34 @@
 --[[
 	cl_movement.lua — the owner's movement tuning panel.
 
-	Opened with `has_movement` in console. Four sliders, applied the moment you release
-	them, so you can stand in the map and feel the change rather than editing a config file
-	and restarting between guesses.
+	Four sliders, applied the moment you release one, so you can stand in the map and feel
+	the change rather than editing a config file and restarting between guesses.
 
-	The panel is deliberately plain. It is a tool for one person on one server, not part of
-	the shop UI, and wiring it through PS.Theme would make a gameplay tool depend on
-	PointShop being loaded to open.
+	Built on PS.UI and PS.Theme rather than hand-painted derma.
 
-	Non-owners can open it and read the current values. They cannot move anything -- the
-	sliders are disabled here, and the server rejects the message regardless. The read is
-	deliberately left open: knowing the server's jump power is not a secret, and an admin
-	diagnosing "why does this map feel wrong" should not need owner to look.
+	The first version was hand-painted, on the reasoning that a gameplay tool should not
+	depend on PointShop being loaded to open. That reasoning did not survive contact: the
+	owner gate this panel uses IS PointShop's, and the way in is a button in the shop
+	header. So the dependency was already total, and all the hand-painting bought was one
+	window that ignored the server's palette and matched nothing else.
+
+	If PointShop is somehow absent the panel refuses to open and says so, rather than
+	erroring halfway through building itself. That is a diagnostic, not a fallback -- there
+	is no owner without PointShop either, so there would be nobody allowed to use it.
+
+	Opened from the owner button in the shop header, or `has_movement` in console.
 ]]
 
 if not CLIENT then return end
 
 local FIELDS = {
-	{ key = "JumpPower",     label = "Jump power",       min = 100, max = 400,  dec = 0,
+	{ key = "JumpPower",     label = "Jump power",  min = 100, max = 400,
 	  help = "Stock Source is 200. Below 150 most map geometry stops being reachable." },
-	{ key = "StepSize",      label = "Step height",      min = 18,  max = 64,   dec = 0,
+	{ key = "StepSize",      label = "Step height", min = 18,  max = 64,
 	  help = "Engine default is 18. How tall a ledge you walk over without jumping." },
-	{ key = "AirAccelerate", label = "Air control",      min = 10,  max = 1000, dec = 0,
+	{ key = "AirAccelerate", label = "Air control", min = 10,  max = 1000,
 	  help = "Stock is 10. High values let you steer freely mid-air." },
-	{ key = "Gravity",       label = "Gravity",          min = 200, max = 800,  dec = 0,
+	{ key = "Gravity",       label = "Gravity",     min = 200, max = 800,
 	  help = "Stock is 600. Lower means longer jumps and more air time." },
 }
 
@@ -45,8 +49,8 @@ net.Receive("HAS_Movement_Sync", function()
 		values[k] = net.ReadFloat()
 	end
 
-	-- Push the new numbers into an open panel without firing its change callback, or the
-	-- server's own broadcast would bounce straight back as a fresh Set.
+	-- Pushed into an open panel without firing the change callback, or the server's own
+	-- broadcast would bounce straight back as a fresh Set.
 	if IsValid(panel) and panel.Refresh then panel:Refresh() end
 end)
 
@@ -67,71 +71,73 @@ local function Open()
 	Request()
 
 	local owner = IsOwner()
-
-	local f = vgui.Create("DFrame")
-	panel = f
-	f:SetSize(420, 118 + #FIELDS * 66)
-	f:Center()
-	f:SetTitle("")
-	f:SetDraggable(true)
-	f:ShowCloseButton(true)
-	f:MakePopup()
-
-	f.Paint = function(s, w, h)
-		surface.SetDrawColor(18, 20, 26, 250)
-		surface.DrawRect(0, 0, w, h)
-		surface.SetDrawColor(60, 64, 78)
-		surface.DrawOutlinedRect(0, 0, w, h)
-
-		surface.SetDrawColor(38, 42, 52)
-		surface.DrawRect(1, 1, w - 2, 34)
-
-		draw.SimpleText("Movement", "BearHUD_Small", 14, 18,
-			Color(235, 238, 245), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		draw.SimpleText(owner and "live · saved to server" or "read only · owner required",
-			"BearHUD_Tiny", w - 14, 18,
-			owner and Color(150, 200, 160) or Color(190, 150, 150),
-			TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+	local T, UI = PS and PS.Theme, PS and PS.UI
+	if not (T and UI) then
+		chat.AddText(Color(255, 150, 150), "[HAS] PointShop is not loaded; the movement panel needs it.")
+		return
 	end
 
-	local rows = {}
-	local y = 46
+	local M = T.Metrics
+	local rowH = 62
 
-	for _, fld in ipairs(FIELDS) do
-		local row = vgui.Create("DPanel", f)
-		row:SetPos(12, y)
-		row:SetSize(396, 60)
-		row.Paint = function(s, w, h)
-			surface.SetDrawColor(26, 29, 37)
-			surface.DrawRect(0, 0, w, h)
-			draw.SimpleText(fld.help, "BearHUD_Tiny", 8, h - 13,
-				Color(125, 132, 148), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	local f = UI.Frame({
+		title = "Movement",
+		w     = 440,
+		h     = M.HeaderH + #FIELDS * rowH + 86,
+	})
+	panel = f
+
+	-- Status strip under the header, saying whether this client can actually change
+	-- anything. A non-owner can open this and read the values -- the server's jump power is
+	-- not a secret, and an admin working out why a map feels wrong should not need owner to
+	-- look -- so the panel has to say plainly why the sliders do not move.
+	local strip = vgui.Create("DPanel", f)
+	strip:Dock(TOP)
+	strip:SetTall(26)
+	strip.Paint = function(_, w, h)
+		T.PaintStatusStrip(w, h, owner and "Live · saved to the server"
+			or "Read only · owner required")
+	end
+
+	local body = vgui.Create("DPanel", f)
+	body:Dock(FILL)
+	body:DockMargin(M.Margin, M.Margin, M.Margin, M.Margin)
+	body.Paint = function(_, w, h) T.PaintPanelBody(w, h) end
+
+	local rows = {}
+
+	for i, fld in ipairs(FIELDS) do
+		local row = vgui.Create("DPanel", body)
+		row:Dock(TOP)
+		row:SetTall(rowH)
+		row:DockMargin(M.Margin, i == 1 and M.Margin or 0, M.Margin, M.Gap)
+		row.Paint = function(_, w, h)
+			T.PaintRow(row, w, h, i, false)
+			draw.SimpleText(fld.help, "PS_Default", M.Margin, h - 14,
+				T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		end
 
 		local sl = vgui.Create("DNumSlider", row)
-		sl:SetPos(4, 2)
-		sl:SetSize(388, 32)
+		sl:Dock(TOP)
+		sl:DockMargin(M.Margin, 4, M.Margin, 0)
+		sl:SetTall(28)
 		sl:SetText(fld.label)
 		sl:SetMin(fld.min)
 		sl:SetMax(fld.max)
-		sl:SetDecimals(fld.dec)
+		sl:SetDecimals(0)
 		sl:SetEnabled(owner)
-		sl.Label:SetTextColor(Color(220, 224, 233))
+		sl.Label:SetFont("PS_Default")
+		sl.Label:SetTextColor(owner and T.Text or T.TextDim)
 
-		-- Fires on release rather than on every pixel of drag. A slider dragged across its
-		-- range would otherwise send a message per frame, and each one writes the file and
-		-- re-applies to every player on the server.
+		-- Debounced. A slider dragged across its range fires per frame, and every one of
+		-- those writes the file and re-applies to every player on the server.
 		sl.OnValueChanged = function(s, v)
-			if s._quiet then return end
-			if not owner then return end
+			if s._quiet or not owner then return end
 			timer.Remove("HAS_MoveSend_" .. fld.key)
-			timer.Create("HAS_MoveSend_" .. fld.key, 0.15, 1, function()
-				Send(fld.key, v)
-			end)
+			timer.Create("HAS_MoveSend_" .. fld.key, 0.15, 1, function() Send(fld.key, v) end)
 		end
 
 		rows[fld.key] = sl
-		y = y + 66
 	end
 
 	function f:Refresh()
@@ -144,32 +150,28 @@ local function Open()
 		end
 	end
 
-	local note = vgui.Create("DLabel", f)
-	note:SetPos(14, y + 4)
-	note:SetSize(396, 40)
+	local note = vgui.Create("DLabel", body)
+	note:Dock(BOTTOM)
+	note:DockMargin(M.Margin, M.Gap, M.Margin, M.Margin)
+	note:SetTall(30)
 	note:SetWrap(true)
-	note:SetFont("BearHUD_Tiny")
-	note:SetTextColor(Color(125, 132, 148))
-	note:SetText(owner
-		and "Changes apply to everyone immediately and survive a restart. Walk and run speeds are not here — those are per-team and live in sh_config.lua."
-		or  "Only the server owner can change these.")
+	note:SetFont("PS_Default")
+	note:SetTextColor(T.TextDim)
+	note:SetText("Changes apply to everyone immediately and survive a restart. Walk and run speeds are per-team and live in sh_config.lua.")
 
 	f:Refresh()
 end
 
--- Registers as an owner tool, which puts a star button in the PointShop menu header for
--- the owner and nobody else -- the button is not built at all for other players, so there
--- is nothing for them to find.
+-- Registers as an owner tool, which puts a button in the PointShop header for the owner and
+-- nobody else -- it is not built at all for other players, so there is nothing to find.
 hook.Add("PS_CollectOwnerTools", "HAS_MovementTool", function(add)
 	add("Movement", Open)
 end)
 
--- Kept as well. Useful when the shop is not open, and the only way in if PointShop is not
--- running at all.
 concommand.Add("has_movement", Open, nil, "Open the movement tuning panel.")
 
--- Values are wanted before the panel is ever opened, so the first open is populated rather
--- than showing every slider at its minimum for a frame.
+-- Values are wanted before the panel is first opened, so it populates rather than showing
+-- every slider at its minimum for a frame.
 hook.Add("InitPostEntity", "HAS_MovementRequest", function()
 	timer.Simple(2, Request)
 end)
