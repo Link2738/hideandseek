@@ -1002,119 +1002,46 @@ hook.Add("PrePlayerDraw", "BearAuraOutline", function(ply)
 end)
 
 -- ============================================================================
--- INFECTION CLIENT EFFECTS
+-- CAUGHT
 -- ============================================================================
-
-local CatchFlashAlpha = 0
-local LastHiderFlashAlpha = 0
-local LastHiderName = nil
-local LastHiderShowTime = 0
-
--- The seeker has been picked. An EVENT -- a flash and a sound, once.
 --
--- This used to also set HAS.SeekerChosen, which the HUD and the aura then read as state.
--- That was the wrong shape: a message missed once leaves the flag wrong until the next
--- round, and it was seen doing exactly that. State is derived now (HAS.SeekerLoose), and
--- this handler does only what a net message is good at.
-net.Receive("HAS_SeekerState", function()
-	if net.ReadBool() then
-		CatchFlashAlpha = 200
-	end
-end)
+-- The banner and the full-screen washes that used to live here are gone. All of it was
+-- Bear Hunt's infection-round furniture -- the same machinery that announced "INFECTION
+-- ROUND", "LAST MAN STANDING" and "SECOND WIND" -- and the reference gamemode has no
+-- banner anywhere in its HUD. It says these things in chat and with a sound, which is now
+-- exactly what this does, so the banner was repeating the chat line beside it.
+--
+-- BannerBG, LastHiderTitle, LastHiderGlow and CatchFlash went with it, along with the
+-- appearance section that existed only to colour them.
 
--- Somebody was caught — a red pulse, loudest for the person it happened to.
+-- Somebody was caught. A sound for the person it happened to, nothing for anyone else --
+-- being caught is their event, and a screen flash on every catch is a lot of flashing on a
+-- full server.
 net.Receive("HAS_Caught", function()
 	local ply = net.ReadEntity()
 	if IsValid(ply) and ply == LocalPlayer() then
-		CatchFlashAlpha = 255
 		surface.PlaySound("physics/body/body_medium_impact_soft7.wav")
-	else
-		CatchFlashAlpha = math.max(CatchFlashAlpha, 80)
 	end
 end)
 
--- Last hider announcement
+-- The seeker has been picked. An EVENT, not state -- HAS.SeekerLoose derives that from
+-- networked globals, because a message missed once leaves a flag wrong for a whole round
+-- and was seen doing exactly that.
+net.Receive("HAS_SeekerState", function()
+	net.ReadBool()
+end)
 
+-- One hider left.
 net.Receive("HAS_LastHider", function()
 	local last = net.ReadEntity()
 	if not IsValid(last) then return end
 
-	LastHiderName = last:Nick()
-	LastHiderShowTime = CurTime() + 5
-	LastHiderFlashAlpha = 255
 	surface.PlaySound("ui/medic_alert.wav")
 
-	-- Chat line as well as the banner. The banner is five seconds and gone; the chat line
-	-- is still there for anyone who was looking somewhere else, and it is where players
-	-- already look to find out what happened.
 	chat.AddText(
 		Color(155, 155, 255), "[HAS] ",
 		team.GetColor(TEAM_HIDE), last:Nick(),
 		color_white, " " .. (HASLang.lastHider or "is the last hider.")
 	)
-
 end)
 
--- Scratch colours for the effects below. Reused rather than rebuilt, because these run every
--- frame while an effect is up, and each of them has an alpha that changes per frame while
--- its rgb comes from a player-set palette entry.
-local fxFlash  = Color(0, 0, 0)
-local fxBanner = Color(0, 0, 0)
-local fxTitle  = Color(0, 0, 0)
-local fxSub    = Color(0, 0, 0)
-local fxGlow   = Color(0, 0, 0)
-
--- Writes `src`'s rgb and the given alpha into `dst`.
-local function FxColour(dst, src, alpha)
-	dst.r, dst.g, dst.b, dst.a = src.r, src.g, src.b, alpha
-	return dst
-end
-
--- Draw infection screen effects
-hook.Add("HUDPaint", "InfectionScreenEffects", function()
-	local sw, sh = ScrW(), ScrH()
-
-	-- Scales the three full-screen washes only, never the banners. At 0 the flashes are gone
-	-- and every banner is still fully readable — the point is to remove the photosensitivity
-	-- hazard without removing the information.
-	local flash = HASClientCFG.FlashIntensity
-
-	-- Red flash (infection round start / conversion)
-	if CatchFlashAlpha > 1 then
-		CatchFlashAlpha = Lerp(FrameTime() * 3, CatchFlashAlpha, 0)
-		if flash > 0 then
-			draw.RoundedBox(0, 0, 0, sw, sh,
-				FxColour(fxFlash, HASClientCFG.CatchFlash, math.floor(CatchFlashAlpha * flash)))
-		end
-	end
-
-	-- Last hider banner
-	if LastHiderName and CurTime() < LastHiderShowTime then
-		LastHiderFlashAlpha = Lerp(FrameTime() * 2, LastHiderFlashAlpha, 0)
-
-		local remaining = LastHiderShowTime - CurTime()
-		local alpha = math.Clamp(remaining * 80, 0, 255)
-		local bannerH = 64
-		local bannerY = sh * 0.2
-
-		draw.RoundedBox(8, sw * 0.15, bannerY, sw * 0.7, bannerH,
-			FxColour(fxBanner, HASClientCFG.BannerBG, alpha * 0.85))
-		draw.SimpleText("LAST HIDER", "BearHUD_Big", sw / 2, bannerY + 16,
-			FxColour(fxTitle, HASClientCFG.LastHiderTitle, alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		-- The player's own name, left white rather than made a setting: it is the one piece
-		-- of text on the banner that has to read against whatever the title colour is.
-		draw.SimpleText(LastHiderName, "BearHUD_Medium", sw / 2, bannerY + 44,
-			FxColour(fxSub, color_white, alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-
-		-- Golden glow flash
-		if LastHiderFlashAlpha > 1 and flash > 0 then
-			draw.RoundedBox(0, 0, 0, sw, sh,
-				FxColour(fxGlow, HASClientCFG.LastHiderGlow, math.floor(LastHiderFlashAlpha * 0.3 * flash)))
-		end
-	end
-
-	-- The looping heartbeat and the pulsing "YOU ARE THE LAST ONE" used to sit here. Both
-	-- ran for as long as you stayed alive, which is the problem with them: a banner and a
-	-- chat line tell you once, and a loop keeps telling you while you are trying to
-	-- concentrate on not being found.
-end)

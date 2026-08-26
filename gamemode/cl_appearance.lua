@@ -166,120 +166,16 @@ end
 -- Both banners at once, deliberately: they share BannerBG and differ only in their title
 -- colour, so the thing actually worth checking is whether they stay distinguishable from each
 -- other, which one at a time cannot show.
-local function BuildCatchPreview(parent, w, h)
-	local root = vgui.Create("DPanel", parent)
-	root:SetSize(w, h)
-	root:SetPos(0, 0)
-
-	local bannerH = 54
-	local bannerW = w - 40
-	local lastY = 20
-
-	local bg    = Color(0, 0, 0)
-	local title = Color(0, 0, 0)
-	local sub   = Color(0, 0, 0)
-
-	local function Into(dst, src, a)
-		dst.r, dst.g, dst.b, dst.a = src.r, src.g, src.b, a
-		return dst
-	end
-
-	root.Paint = function(_, pw, ph)
-		surface.SetDrawColor(24, 24, 28, 255)
-		surface.DrawRect(0, 0, pw, ph)
-		surface.SetDrawColor(60, 60, 70, 255)
-		surface.DrawOutlinedRect(0, 0, pw, ph)
-
-		-- Drawn at full alpha. In world these fade out as the banner expires, but a preview
-		-- that spent most of its time half-transparent would be a poor place to judge a
-		-- colour against.
-		draw.RoundedBox(8, 20, lastY, bannerW, bannerH, Into(bg, HASClientCFG.BannerBG, 217))
-		draw.SimpleText("LAST HIDER", "BearHUD_Big", pw / 2, lastY + 16,
-			Into(title, HASClientCFG.LastHiderTitle, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		draw.SimpleText("PlayerName", "BearHUD_Medium", pw / 2, lastY + 38,
-			color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-
-	end
-
-	-- Fires on click rather than continuously. An unprompted full-screen pulse in a settings
-	-- menu is the exact thing the intensity slider exists to let people turn off, so looping
-	-- it would be a poor way to present that control.
-	local flashBtn = vgui.Create("DButton", root)
-	flashBtn:SetText("Test screen flash")
-	flashBtn:SetTextColor(color_white)
-	flashBtn:SetSize(w - 40, 26)
-	flashBtn:SetPos(20, h - 40)
-	flashBtn.DoClick = function() root._flash = RealTime() + 1.2 end
-	flashBtn.Paint = function(s, pw, ph)
-		surface.SetDrawColor(50, 50, 58)
-		surface.DrawRect(0, 0, pw, ph)
-		surface.SetDrawColor(90, 90, 100)
-		surface.DrawOutlinedRect(0, 0, pw, ph)
-	end
-
-	-- Scaled by the same FlashIntensity the real washes use, so at 0 this button does
-	-- visibly nothing — which is the setting demonstrating itself rather than a number to
-	-- take on trust.
-	local fx = Color(0, 0, 0)
-	root.PaintOver = function(_, pw, ph)
-		if not root._flash or RealTime() > root._flash then return end
-
-		local left = root._flash - RealTime()
-		Into(fx, HASClientCFG.CatchFlash,
-			math.floor(220 * (left / 1.2) * HASClientCFG.FlashIntensity))
-
-		surface.SetDrawColor(fx)
-		surface.DrawRect(0, 0, pw, ph)
-	end
-
-	return root
-end
-
--- ============================================================================
--- REGISTRATION
--- ============================================================================
-
--- Groups the flat declaration list from cl_config.lua into the host's section shape.
-local function BuildSections()
-	local order, buckets = {}, {}
-
-	for _, s in ipairs(HASClientCFG.GetSettings()) do
-		if not buckets[s.section] then
-			buckets[s.section] = {}
-			order[#order + 1] = s.section
-		end
-
-		local key = s.key
-		local row = { label = s.label, type = s.type }
-
-		row.get = function() return HASClientCFG[key] end
-
-		-- A colour row is get-only by contract: it returns the LIVE table and the host writes
-		-- channels into it in place, which is what makes the aura pick a change up on the next
-		-- frame. Sliders and toggles hold values rather than tables, so those need a setter.
-		if s.type ~= "color" then
-			row.set = function(v) HASClientCFG.Set(key, v) end
-			row.min, row.max, row.decimals = s.min, s.max, s.decimals
-		end
-
-		local bucket = buckets[s.section]
-		bucket[#bucket + 1] = row
-	end
-
-	local out = {}
-	for _, name in ipairs(order) do
-		out[#out + 1] = { name = name, rows = buckets[name] }
-	end
-	return out
-end
+-- BuildCatchPreview is gone with the banner it previewed. The Aura preview is the only one
+-- left, which is right: the outline is the only thing this gamemode draws that a player can
+-- recolour.
 
 hook.Add("PS_CollectAppearanceProviders", "HideAndSeekAppearance", function(add)
 	add({
 		name     = "Hide and Seek",
 		sections = BuildSections(),
 		previews = {
-			{ label = "Aura",      build = BuildAuraPreview },
-			{ label = "Caught",    build = BuildCatchPreview },
+			{ label = "Aura", build = BuildAuraPreview },
 		},
 		save     = function() HASClientCFG.Save() end,
 		reset    = function() HASClientCFG.ResetToDefaults() end,

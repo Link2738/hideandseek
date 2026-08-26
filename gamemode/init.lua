@@ -299,6 +299,16 @@ function GM:RoundStart()
 end
 
 function GM:RoundEndWithResult(result, txt)
+	-- A round ending had no sound at all. The reference gamemode plays one on both endings,
+	-- and it is the single moment in the round where every player wants to know something
+	-- happened without reading anything.
+	--
+	-- Here rather than at the two call sites: both endings pass through this function, and
+	-- putting it at the sites is how you end up with one of them silent after a refactor.
+	for _, p in ipairs(player.GetAll()) do
+		if IsValid(p) then p:EmitSound("misc/happy_birthday.wav", 90, 100) end
+	end
+
 	if type(result) == "number" then
 		self:SetRoundResult(result, txt)
 		self:RoundEnd()

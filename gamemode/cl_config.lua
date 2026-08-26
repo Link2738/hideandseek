@@ -12,7 +12,6 @@
 
 		HASClientCFG.OutlineColour      -- a Color, reused; do not keep a reference
 		HASClientCFG.OutlineThickness   -- number
-		HASClientCFG.FlashIntensity     -- number, 0 to 1
 
 	Colours are read live from this table, never cached at file scope. They are mutated in
 	place when the player changes one, so a reference taken once stays valid and the change
@@ -116,22 +115,9 @@ Number("OutlineThickness", "Aura", "Outline thickness", 0.02, 0.005, 0.08, 3)
 -- PrePlayerDraw and so only ever fires for players the engine already decided to draw.
 Number("OutlineMaxRange", "Aura", "Outline draw distance", 2000, 500, 5000, 0)
 
--- ============================================================================
--- CAUGHT
--- ============================================================================
-
-Colour("CatchFlash",      "Caught", "Catch flash",        220, 40, 40)
-Colour("BannerBG",        "Caught", "Banner background",  10, 10, 18)
-Colour("LastHiderTitle",  "Caught", "Last hider title",   255, 80, 80)
-Colour("LastHiderGlow",   "Caught", "Last hider glow",    255, 200, 50)
-
--- Scales the full-screen washes. At 0 they are off entirely.
---
--- An accessibility control rather than a preference: a full-screen alpha wash that fires
--- when a seeker is picked and again when the last hider is called is a photosensitivity
--- concern, and there was previously no way to turn it down. The banners stay readable at
--- 0 - only the washes behind them are scaled, so nothing is lost but the flash.
-Number("FlashIntensity", "Caught", "Screen flash intensity", 1, 0, 1, 2)
+-- The CAUGHT section is gone: CatchFlash, BannerBG, LastHiderTitle, LastHiderGlow and
+-- FlashIntensity coloured a banner and two full-screen washes that were Bear Hunt's
+-- infection-round furniture. Nothing draws with them any more.
 
 -- ============================================================================
 -- STORE
