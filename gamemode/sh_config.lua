@@ -12,7 +12,6 @@ HASCFG.Debug = true
 HASCFG.ServerDefaultLang = "english"
 
 -- Round timings
-HASCFG.HideTime    = 20       -- seconds before HAS unfreezes
 -- An AFK seeker is a dead round: nobody hides from someone who is not looking, and the
 -- clock runs out every time. Checked once, this many seconds after the blind lifts.
 HASCFG.SeekerAFKtime      = 40
@@ -94,7 +93,7 @@ HASCFG.ShortTauntPoints  = 5
 HASCFG.LongTauntPoints   = 10
 
 -- Round shape
-HASCFG.HideTime          = 20      -- seconds the seeker is blind while everyone hides
+HASCFG.HideTime          = 30      -- seconds the seeker is blind while everyone hides
 HASCFG.FirstCaughtSeeks  = true    -- the round's first catch seeks the next round
 -- Seeker health and speed live on the class (player_class/seeker.lua), not here. There
 -- used to be a second copy of both in this block, left over from Bear Hunt having two kinds
