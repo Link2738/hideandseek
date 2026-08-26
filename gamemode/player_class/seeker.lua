@@ -44,18 +44,8 @@ function CLASS:OnSpawn(pl)
 	-- The class fields at the top are the single source now.
 	pl:SetCustomCollisionCheck(true)
 
-	-- Every seeker gets the same grace period before they can catch, the round's first
-	-- included. Bear Hunt gave the alpha none, because the alpha was a surprise and the
-	-- point was that it could take someone standing next to it; here the seeker is
-	-- announced, so a moment to get clear of whoever was beside you is what stops a catch
-	-- from being decided by where the crowd happened to be standing.
-	--
-	-- The Lock/UnLock dance around HideTime is gone with the pre-round freeze. Nobody
-	-- is frozen at the top of a round any more, so there was no lock left to wait out.
-	pl.CanCatch = false
-	timer.Simple(HASCFG.SeekerCatchDelay or 3, function()
-		if IsValid(pl) then pl.CanCatch = true end
-	end)
+	-- No catch delay. It was carried over from Bear Hunt and the addon has no equivalent:
+	-- a gate that silently refuses a catch is exactly what made this hard to find.
 end
 
 -- No Think. The catch used to live here: an automatic proximity check, run every tick per

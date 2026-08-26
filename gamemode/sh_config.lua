@@ -120,7 +120,6 @@ HASCFG.FirstCaughtSeeks  = true    -- the round's first catch seeks the next rou
 -- used to be a second copy of both in this block, left over from Bear Hunt having two kinds
 -- of bear, and the class OnSpawn applied them over the top of the class fields -- which
 -- silently pinned seekers to hider run speed.
-HASCFG.SeekerCatchDelay = 3       -- seconds before a newly-caught seeker can catch
 
 -- How close a seeker must be for a click to land. Aimed, not proximity: the trace can
 -- report a hit well beyond arm's reach, so this is what actually bounds the tag.
