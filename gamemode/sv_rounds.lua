@@ -336,6 +336,56 @@ hook.Add("KeyPress", "HAS_TagClick", function(ply, key)
 	ent:Caught(ply)
 end)
 
+-- Move a player to the other team, administratively.
+--
+-- PUBLIC, and the only supported way to do it from outside the gamemode -- ULX forceswap
+-- calls this. Everything a team change has to touch is in one place so an admin command
+-- cannot get a subset of it right.
+--
+-- In place, no respawn, because that is what PLAYER:Caught does. An admin swap that
+-- teleported somebody across the map would behave differently from the mechanic it is
+-- standing in for, and the difference would show up as "forceswap moved me" bug reports.
+--
+-- Not the same as Caught: no frag for anyone, no survival payout, and FirstCaught is left
+-- alone. Being swapped by an admin is not being found, and it should not decide who seeks
+-- next round.
+function HAS.SwapTeam(ply, newTeam)
+	if not IsValid(ply) then return false end
+	if newTeam ~= TEAM_HIDE and newTeam ~= TEAM_SEEK then return false end
+
+	local oldTeam = ply:Team()
+	if oldTeam == newTeam then return false end
+
+	-- The last-hider flag means "this specific player is the last one". It stops being true
+	-- the moment they are not, and leaving it set would trail a hider who is one of several.
+	-- Seekers trail on team alone, so clearing it costs them nothing.
+	HAS.KillHiderTrail(ply)
+
+	ply:SetTeam(newTeam)
+
+	-- Apply the new team's class without respawning: the same pair of calls Caught makes,
+	-- and the same pair a Spawn() would have made on the way past.
+	ply:CheckPlayerClassOnSpawn()
+	ply:OnSpawn()
+
+	hook.Call("OnPlayerChangedTeam", GAMEMODE, ply, oldTeam, newTeam)
+
+	if GAMEMODE:InRound() then
+		-- Swapping somebody INTO the hiders means there may be more than one again, so the
+		-- announcement is allowed to fire a second time. Without this a round that briefly
+		-- had one hider would never announce another.
+		if newTeam == TEAM_HIDE and team.NumPlayers(TEAM_HIDE) > 1 then
+			LastHiderCalled = false
+		end
+
+		-- And swapping the last hider OUT ends the round, which nothing else would notice:
+		-- round end is driven from Caught, and this is not that.
+		GAMEMODE:CheckPlayerDeathRoundEnd()
+	end
+
+	return true
+end
+
 -- Is there exactly one hider left, and if so, mark them.
 --
 -- excludePlayer: the player currently being caught, who is still on TEAM_HIDE at the moment
