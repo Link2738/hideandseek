@@ -208,7 +208,6 @@ end
 -- just running for the other side now. That is most of the difference in feel, and it also
 -- removes three things that can go wrong -- death, respawn, and restoring the position --
 -- from the most common event in the game.
-local PLAYER = FindMetaTable("Player")
 
 function PLAYER:Caught(seeker)
 	if self:Team() ~= TEAM_HIDE then return end
@@ -268,45 +267,144 @@ function PLAYER:Caught(seeker)
 	GAMEMODE:CheckPlayerDeathRoundEnd()
 end
 
--- The tag.
+-- ============================================================================
+-- TAGGING
 --
--- A hook rather than the hands SWEP's PrimaryAttack, which is where this started. PointShop
--- re-gives equipped SWEPs a second after spawn and Give switches the active weapon, so a
--- player with any shop weapon equipped was never holding the one with the tag in it. Making
--- it a rule of the gamemode instead means it works whatever is in your hands, which is also
--- the honest description: seekers catch people, weapons do not.
+-- Two ways to catch somebody, both from light_hide_and_seek, and the first one is the one
+-- that matters. I ported only the second on the first pass, which made catching feel like
+-- threading a needle -- the addon is not precise at all.
 --
--- KeyPress fires once per press, so this cannot auto-repeat by holding the button.
-local nextTag = {}
+--   TOUCH    automatic, no input. Any hider within TOUCH_RANGE with a clear line from the
+--            seeker's chest to theirs is caught. This is what "catching" actually feels
+--            like in the addon: you run into someone and they are yours.
+--
+--   CLICK    aimed, on attack, out to HASCFG.ClickRange. Extra reach on top of touch, for
+--            the hider who is a stride further away than your body can get to.
+--
+-- The line-of-sight check is what separates this from Bear Hunt's original proximity catch,
+-- which was pure distance and would take somebody through a thin wall.
+-- ============================================================================
 
-hook.Add("KeyPress", "HAS_Tag", function(ply, key)
-	if key ~= IN_ATTACK then return end
-	if not IsValid(ply) or not ply:Alive() then return end
-	if not GAMEMODE:InRound() then return end
-	if ply:Team() ~= TEAM_SEEK then return end
+local PLAYER = FindMetaTable("Player")
 
-	-- A blind seeker swinging cannot see who is in front of them. Letting it land would make
-	-- the hiding window a lottery for whoever walked past.
-	if HAS.SeekerBlind() then return end
+-- 78 units, matching the addon's 6084 squared. Roughly "we are occupying the same doorway".
+local TOUCH_RANGE_SQR = 78 * 78
+
+-- Chest height, standing or crouched. Traced chest-to-chest rather than eye-to-eye because
+-- eyes are near the top of the hull, where a low ceiling or a doorframe clips the line
+-- between two people who are plainly touching.
+local function ChestPos(ply)
+	return ply:GetPos() + Vector(0, 0, ply:Crouching() and 32 or 52)
+end
+
+-- Clear line between two players, ignoring other players.
+--
+-- Players are filtered out deliberately: a third person standing between a seeker and a
+-- hider should not shield them, or a crowd would make catching random. Only world geometry
+-- and props block.
+local losTrace = { output = {}, mask = MASK_SOLID }
+
+local function CanReach(seeker, hider)
+	losTrace.start  = ChestPos(seeker)
+	losTrace.endpos = ChestPos(hider)
+	losTrace.filter = player.GetAll()
+	util.TraceLine(losTrace)
+	return not losTrace.output.Hit
+end
+
+-- Shared by both paths, so the rules for who may catch whom live in one place.
+local function MayCatch(seeker)
+	if not IsValid(seeker) or not seeker:Alive() then return false end
+	if not GAMEMODE:InRound() then return false end
+	if seeker:Team() ~= TEAM_SEEK then return false end
+
+	-- A blind seeker cannot see who is in front of them. Catching on touch while blind would
+	-- make the hiding window a lottery for whoever walked past.
+	if HAS.SeekerBlind() then return false end
 
 	-- The grace period a freshly-caught seeker serves before catching in turn.
-	if not ply.CanCatch then return end
+	if not seeker.CanCatch then return false end
+	return true
+end
 
-	-- Own cooldown, since this no longer rides on a weapon's fire rate.
+local function IsCatchable(hider)
+	return IsValid(hider) and hider:Alive()
+		and hider:Team() == TEAM_HIDE
+		and hider:GetObserverMode() == OBS_MODE_NONE
+end
+
+-- ---------------------------------------------------------------------------
+-- TOUCH
+-- ---------------------------------------------------------------------------
+
+-- Runs on Think, but only builds anything when there is a seeker who could actually catch.
+-- Between rounds and during the hiding window this costs one InRound check.
+local seekScratch, hideScratch = {}, {}
+
+hook.Add("Think", "HAS_TouchTag", function()
+	if not GAMEMODE:InRound() then return end
+	if HAS.SeekerBlind() then return end
+
+	local nS, nH = 0, 0
+	for _, p in ipairs(player.GetAll()) do
+		if MayCatch(p) then nS = nS + 1 seekScratch[nS] = p
+		elseif IsCatchable(p) then nH = nH + 1 hideScratch[nH] = p end
+	end
+	for i = nS + 1, #seekScratch do seekScratch[i] = nil end
+	for i = nH + 1, #hideScratch do hideScratch[i] = nil end
+
+	if nS == 0 or nH == 0 then return end
+
+	for i = 1, nS do
+		local seeker = seekScratch[i]
+		local sPos = seeker:GetPos()
+
+		for j = 1, nH do
+			local hider = hideScratch[j]
+
+			-- Distance first: the trace is the expensive half and most pairs are nowhere
+			-- near each other.
+			if IsValid(hider) and hider:Team() == TEAM_HIDE
+				and sPos:DistToSqr(hider:GetPos()) <= TOUCH_RANGE_SQR
+				and CanReach(seeker, hider)
+			then
+				hider:ViewPunch(Angle(8, math.random(-16, 16), 0))
+				seeker:ViewPunch(Angle(-1, 0, 0))
+				hider:Caught(seeker)
+			end
+		end
+	end
+end)
+
+-- ---------------------------------------------------------------------------
+-- CLICK
+-- ---------------------------------------------------------------------------
+
+-- StartCommand rather than KeyPress: the active weapon can consume IN_ATTACK before
+-- KeyPress sees it, and which weapon a player holds is PointShop's business, not ours.
+-- StartCommand reads the raw usercmd, so this fires whatever is in their hands.
+local attackHeld, nextClick = {}, {}
+
+hook.Add("StartCommand", "HAS_ClickTag", function(ply, cmd)
+	if not IsValid(ply) then return end
 	local id = ply:EntIndex()
-	if nextTag[id] and CurTime() < nextTag[id] then return end
-	nextTag[id] = CurTime() + 0.25
+	local down = cmd:KeyDown(IN_ATTACK)
+
+	if not down then attackHeld[id] = false return end
+	if attackHeld[id] then return end
+	attackHeld[id] = true
+
+	if not MayCatch(ply) then return end
+
+	if nextClick[id] and CurTime() < nextClick[id] then return end
+	nextClick[id] = CurTime() + 0.25
 
 	ply:ViewPunch(Angle(-1, 0, 0))
 
 	local tr = ply:GetEyeTrace()
 	local ent = tr.Entity
-	if not IsValid(ent) or not ent:IsPlayer() then return end
-	if ent:Team() ~= TEAM_HIDE then return end
-	if not ent:Alive() then return end
+	if not IsCatchable(ent) then return end
 
-	-- Squared against squared: the trace reports a hit well beyond arm's reach, so the
-	-- distance is what actually bounds the tag rather than the trace.
 	local range = HASCFG.ClickRange or 100
 	if tr.StartPos:DistToSqr(tr.HitPos) > range * range then return end
 
@@ -315,7 +413,9 @@ hook.Add("KeyPress", "HAS_Tag", function(ply, key)
 end)
 
 hook.Add("PlayerDisconnected", "HAS_TagCleanup", function(ply)
-	nextTag[ply:EntIndex()] = nil
+	local id = ply:EntIndex()
+	attackHeld[id] = nil
+	nextClick[id] = nil
 end)
 
 -- Is there exactly one hider left, and if so, mark them.
