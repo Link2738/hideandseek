@@ -36,24 +36,19 @@ CLASS.DropWeaponOnDie   = true
 CLASS.Selectable        = false
 CLASS.FullRotation      = false
 
-function CLASS:OnSpawn(pl)
-	if not IsValid(pl) then return end
-
-	-- No SetRunSpeed / SetHealth here any more. They came from Bear Hunt, where converts and
-	-- drawn bears were different kinds of bear with different numbers, so the class fields
-	-- above were a default this branch deliberately overrode.
-	--
-	-- With one kind of seeker that stopped being an override and became a conflict, and the
-	-- wrong side was winning: meta:OnSpawn applies CLASS.RunSpeed (SeekerRunSpeed, 320) and
-	-- then calls this, which set it back to SeekerSpeed (300). Hiders run at 300 too, so
-	-- seekers had exactly no speed advantage and could not catch anybody who simply ran.
-	--
-	-- The class fields at the top are the single source now.
-	pl:SetCustomCollisionCheck(true)
-
-	-- No catch delay. It was carried over from Bear Hunt and the addon has no equivalent:
-	-- a gate that silently refuses a catch is exactly what made this hard to find.
-end
+-- No CLASS:OnSpawn.
+--
+-- It set SetCustomCollisionCheck(true), on seekers and not on hiders -- the only asymmetry
+-- of any kind between the two classes. Everything else about them is identical apart from
+-- speeds, and nothing in this gamemode ever calls SetHull, so both teams are on the engine
+-- default hull.
+--
+-- It came from Bear Hunt, where the bear's collision mattered to the catch. The catch is
+-- distance and a trace now and consults collision for nothing, and GM:ShouldCollide was
+-- removed from this gamemode a while back -- so the flag switched seekers onto a different
+-- collision path in the engine to satisfy a hook that no longer exists.
+--
+-- That is the only candidate for seekers not fitting somewhere hiders fit.
 
 -- No Think. The catch used to live here: an automatic proximity check, run every tick per
 -- seeker, dealing lethal damage to any hider within 65 units.
