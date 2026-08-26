@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims - Chat Rank Tags
+	HAS vs. Victims - Chat Rank Tags
 
 	INTENTIONALLY EMPTY.
 

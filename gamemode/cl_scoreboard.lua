@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Custom Modern Scoreboard
+	HAS vs. Victims v2 - Custom Modern Scoreboard
 	Full rewrite: avatars, alive icons, server info bar, screen dim,
 	clickable player rows with context menu (copy SteamID, open profile,
 	report, admin commands).
@@ -289,7 +289,7 @@ local function BuildScoreboard()
 		draw.RoundedBoxEx(10, 0, 0, w, h, col_header, true, true, false, false)
 
 		-- Title
-		draw.SimpleText(GAMEMODE.Name or "Bear vs. Victims v2", "BearSB_Title", w / 2, h / 2 - 4, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText(GAMEMODE.Name or "Hide and Seek", "BearSB_Title", w / 2, h / 2 - 4, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 
 		-- Subtle underline accent
 		surface.SetDrawColor(col_accent.r, col_accent.g, col_accent.b, 100)
@@ -333,8 +333,8 @@ local function BuildScoreboard()
 
 		local innerW = pw - 16
 
-		AddTeamBlock(scroll, TEAM_VICTIMS,   innerW)
-		AddTeamBlock(scroll, TEAM_BEAR,      innerW)
+		AddTeamBlock(scroll, TEAM_HIDE,   innerW)
+		AddTeamBlock(scroll, TEAM_SEEK,      innerW)
 		AddTeamBlock(scroll, TEAM_SPECTATOR, innerW)
 	end
 

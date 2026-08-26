@@ -1,8 +1,8 @@
 --[[
-    Bear vs. Victims - Taunt System (server)
+    HAS vs. Victims - Taunt System (server)
     Victims only. F4 key triggers a random taunt sound.
     Gives PointShop points on use. Cooldown prevents spam.
-    Config lives in sh_config.lua under BearCFG.Taunts / BearCFG.TauntsDir etc.
+    Config lives in sh_config.lua under HASCFG.Taunts / HASCFG.TauntsDir etc.
 ]]
 
 -- Always register the net string so clients never get "unpooled" errors
@@ -11,7 +11,7 @@ util.AddNetworkString("BearTaunt")
 if BearTaunt_Loaded then return end
 BearTaunt_Loaded = true
 
-if not BearCFG.Taunts then return end
+if not HASCFG.Taunts then return end
 
 -- ── Tell clients to download taunt sounds ──────────────────────────────────
 -- resource.AddFolder was removed from GMod; enumerate files and add individually.
@@ -37,7 +37,7 @@ if SERVER then
 	end)
 end
 -- ── Scan sound directories ──────────────────────────────────────────────────
-local tauntsDir = BearCFG.TauntsDir
+local tauntsDir = HASCFG.TauntsDir
 
 local function filterSounds(files)
     local out = {}
@@ -98,8 +98,8 @@ local meta = FindMetaTable("Player")
 
 function meta:BearTauntTimer(duration)
     local isShort = duration < 20
-    if BearCFG.TauntPoints and self.PS_GivePoints then
-        local pts = isShort and (BearCFG.ShortTauntPoints or 5) or (BearCFG.LongTauntPoints or 10)
+    if HASCFG.TauntPoints and self.PS_GivePoints then
+        local pts = isShort and (HASCFG.ShortTauntPoints or 5) or (HASCFG.LongTauntPoints or 10)
         self:PS_GivePoints(pts)
         self:PS_Notify("You get " .. pts .. " " .. (PS and PS.Config and PS.Config.PointsName or "Points") .. " for taunting!")
     end
@@ -136,7 +136,7 @@ function BearTaunt_TryTaunt(ply)
     end
 
     -- Only victims taunt
-    if ply:Team() ~= TEAM_VICTIMS then return end
+    if ply:Team() ~= TEAM_HIDE then return end
 
     if #TauntPool == 0 then return end
 

@@ -69,7 +69,7 @@ end
 -- hooks and concommands that only touch net strings / globals at runtime, so
 -- loading them up here (before those are declared below) is safe.
 -- ============================================================================
-include("sv_infection.lua")    -- infection state globals + alpha/LMS/Second Wind logic
+include("sv_rounds.lua")      -- round state globals + seeker pick + last-hider check
 include("sv_spectator.lua")    -- spectator system + BearSpectatorFix hook
 include("sv_deathnotice.lua")  -- GM:PlayerDeath net death notices
 include("sv_weapons.lua")      -- weapon pickup rules + whitelist
@@ -83,9 +83,9 @@ COREFW:Dbg("INIT", "init.lua loaded, setting up network strings")
 
 util.AddNetworkString("fretta_teamchange")
 util.AddNetworkString("RoundAddedTime")
-util.AddNetworkString("InfectionClientHud")
-util.AddNetworkString("InfectionConvert")
-util.AddNetworkString("InfectionLMS")
+util.AddNetworkString("HAS_SeekerState")
+util.AddNetworkString("HAS_Caught")
+util.AddNetworkString("HAS_LastHider")
 util.AddNetworkString("PlayerKilledByPlayer")
 util.AddNetworkString("PlayerKilledSelf")
 util.AddNetworkString("PlayerKilled")
@@ -97,14 +97,14 @@ util.AddNetworkString("PlayerKilled")
 CreateConVar("bear_require_minplayers", "1", FCVAR_ARCHIVE, "Require minimum players to start rounds")
 CreateConVar("bear_min_players", "2", FCVAR_ARCHIVE, "Minimum non-spectator players required")
 
--- Infection system lives in sv_infection.lua (included at the top of this file).
--- It owns the round state globals (SeekerChosen, LMSTriggered) which the round and
+-- The round loop lives in sv_rounds.lua (included at the top of this file).
+-- It owns the round state globals (SeekerChosen, LastHiderCalled) which the round and
 -- player lifecycle hooks below read and write.
 
--- Bear.IsBigMap and Bear.ChooseBears are gone. Both existed only to serve the pre-round
+-- HAS.IsBigMap and HAS.ChooseBears are gone. Both existed only to serve the pre-round
 -- bear draw: IsBigMap decided whether the map was large enough to justify a second or third
 -- bear, and ChooseBears did the drawing. Hide and Seek never draws before the round -- the
--- single seeker is picked out of the live hiders in InfectionActivate -- so neither had a
+-- single seeker is picked out of the live hiders in ChooseSeeker -- so neither had a
 -- caller left once that branch went.
 
 -- Model fix (ensure correct models at all times)
@@ -114,7 +114,7 @@ CreateConVar("bear_min_players", "2", FCVAR_ARCHIVE, "Minimum non-spectator play
 timer.Create("ModelFix", 0.5, 0, function()
 	if not GAMEMODE:InRound() then return end
 	for _, ply in ipairs(player.GetAll()) do
-		if ply:Team() == TEAM_VICTIMS and ply:GetModel() ~= BearCFG.VictimModel then
+		if ply:Team() == TEAM_HIDE and ply:GetModel() ~= HASCFG.HiderModel then
 			-- Symmetric with the bear branch below: anything that is not the team model and
 			-- is not a PointShop model the player actually has equipped gets corrected.
 			--
@@ -122,14 +122,14 @@ timer.Create("ModelFix", 0.5, 0, function()
 			-- caught but any OTHER wrong model was left alone indefinitely — which is what a
 			-- stale holster restore leaves behind.
 			if not ply._PS_ActivePlayerModel or ply:GetModel() ~= ply._PS_ActivePlayerModel then
-				ply:SetModel(BearCFG.VictimModel)
+				ply:SetModel(HASCFG.HiderModel)
 			end
-		elseif (ply:Team() == TEAM_BEAR) and ply:GetModel() ~= BearCFG.BearModel then
+		elseif (ply:Team() == TEAM_SEEK) and ply:GetModel() ~= HASCFG.SeekerModel then
 			-- Bears keep their PointShop-equipped playermodel if they equipped it while already a bear.
 			-- Nothing overrides a carried PS model on conversion any more, so _PS_ActivePlayerModel
 			-- here is whatever the player actually has equipped.
 			if not ply._PS_ActivePlayerModel or ply:GetModel() ~= ply._PS_ActivePlayerModel then
-				ply:SetModel(BearCFG.BearModel)
+				ply:SetModel(HASCFG.SeekerModel)
 			end
 		end
 	end
@@ -216,7 +216,7 @@ function GM:AddRoundTime(t)
 end
 
 function GM:HasReachedRoundLimit(iNum)
-	if BearCFG.RoundLimit > 0 and iNum > BearCFG.RoundLimit then
+	if HASCFG.RoundLimit > 0 and iNum > HASCFG.RoundLimit then
 		Infectreset = false
 		timer.Simple(0.5, function()
 			if MapVote and MapVote.Start then
@@ -343,44 +343,44 @@ function GM:OnPreRoundStart(num)
 
 	-- Reset the round's seeker state. Everyone starts the round hiding, every round.
 	SeekerChosen = false
-	LMSTriggered = false
+	LastHiderCalled = false
 
 	-- Remove loose weapons
 	for _, v in ipairs(ents.FindByClass("weapon_*")) do v:Remove() end
 
 	-- Move everyone to Victims (except human spectators)
-	local pool = table.Add(team.GetPlayers(TEAM_BEAR), team.GetPlayers(TEAM_UNASSIGNED))
+	local pool = table.Add(team.GetPlayers(TEAM_SEEK), team.GetPlayers(TEAM_UNASSIGNED))
 	table.Add(pool, team.GetPlayers(TEAM_SPECTATOR))
 
 	for _, ply in ipairs(pool) do
 		if IsValid(ply) then
 			-- Bots always go to victims
 			if ply:IsBot() then
-				ply:SetTeam(TEAM_VICTIMS)
+				ply:SetTeam(TEAM_HIDE)
 			elseif ply:GetInfoNum("bear_spectate", 0) == 1 then
 				ply:SetTeam(TEAM_SPECTATOR)
 			else
-				ply:SetTeam(TEAM_VICTIMS)
+				ply:SetTeam(TEAM_HIDE)
 			end
 		end
 	end
 
-	-- No seeker is drawn here. Bear Hunt picked its bears before the round and scaled the
+	-- No seeker is drawn here. HAS Hunt picked its bears before the round and scaled the
 	-- count with the playercount; Hide and Seek starts with the whole server hiding and picks
-	-- the one seeker out of them after the hiding window, in InfectionActivate.
+	-- the one seeker out of them after the hiding window, in ChooseSeeker.
 	--
 	-- That is why the HUD is told "no seeker" here rather than at the point of the pick:
 	-- the window between the round starting and the seeker existing is a real part of the
 	-- round, not a gap to paper over.
 	COREFW:Dbg("ROUND", "Round queued - everyone hides, seeker picked after the hiding window")
-	net.Start("InfectionClientHud") net.WriteBool(false) net.Broadcast()
+	net.Start("HAS_SeekerState") net.WriteBool(false) net.Broadcast()
 
 	UTIL_StripAllPlayers()
 	UTIL_SpawnAllPlayers()
 	UTIL_FreezeAllPlayers()
 
 	COREFW:Dbg("ROUND", "All players stripped/spawned/frozen")
-	Bear.IsBearReleased = false
+	HAS.IsSeekerLoose = false
 
 	hook.Call("OnPreRoundStart", nil, num)
 	BroadcastLua("hook.Call('OnPreRoundStart', nil, " .. num .. ")")
@@ -393,34 +393,34 @@ function GM:OnRoundStart(num)
 	-- The hiding window. Everyone is loose and unmarked until it expires, then one of them
 	-- is picked. Unconditional now that this is the only round type there is.
 	self._HidingWindow = true
-	local delay = BearCFG.HideTime or 12
+	local delay = HASCFG.HideTime or 12
 	COREFW:Dbg("INFECT", "Seeker will be picked from the hiders in " .. delay .. " seconds...")
 	timer.Simple(delay, function()
 		if GAMEMODE and GAMEMODE:InRound() then
 			GAMEMODE._HidingWindow = false
-			InfectionActivate()
+			ChooseSeeker()
 		end
 	end)
 
 	hook.Call("OnRoundStart", nil, num)
 	BroadcastLua("hook.Call('OnRoundStart', nil, " .. num .. ")")
 
-	-- The BearStuckTime release timer is gone with the pre-round draw. It existed to hold a
+	-- The HideTime release timer is gone with the pre-round draw. It existed to hold a
 	-- bear in place while the victims scattered, then let it loose. There is nobody to hold
 	-- now: the seeker does not exist during the hiding window, and the moment it does exist
-	-- it is already loose and standing where it was hiding. InfectionActivate raises
-	-- Bear.IsBearReleased itself, at the only moment the flag can mean anything.
+	-- it is already loose and standing where it was hiding. ChooseSeeker raises
+	-- HAS.IsSeekerLoose itself, at the only moment the flag can mean anything.
 end
 
 function GM:OnRoundEnd(num)
-	Bear.IsBearReleased = false  -- explicit false, not nil (prevents nil-comparison edge cases)
+	HAS.IsSeekerLoose = false  -- explicit false, not nil (prevents nil-comparison edge cases)
 	self._HidingWindow = false
 	timer.Remove("LMSRegen")
 	-- Clear per-round player state.
 	-- Any collision override a special round set is dropped here, before the per-player
 	-- clear below, so the re-apply in that loop lands on the restored default rather than
 	-- on the round's override. A round ending early or erroring partway cannot leak it.
-	Bear.ForcePlayerCollision = nil
+	HAS.ForcePlayerCollision = nil
 
 	for _, p in ipairs(player.GetAll()) do
 		p:SetNWBool("IsLMS", false)
@@ -465,14 +465,14 @@ function GM:RoundTimerEnd()
 
 	-- Time ran out - victims survive
 	for _, ply in pairs(player.GetAll()) do
-		if ply:Team() == TEAM_VICTIMS and ply:Alive() then
+		if ply:Team() == TEAM_HIDE and ply:Alive() then
 			-- Survivor payout. No longer gated on the round having been an infection round,
 			-- because every round is now.
-			local survived  = ply._InfectionSurviveStart and (CurTime() - ply._InfectionSurviveStart) or 0
-			local timePts   = math.floor(survived * (BearCFG.SurvivorPointsPerSec or 1))
-			local fullBonus = BearCFG.SurvivorFullRoundBonus or 300
+			local survived  = ply._HiddenSince and (CurTime() - ply._HiddenSince) or 0
+			local timePts   = math.floor(survived * (HASCFG.SurvivorPointsPerSec or 1))
+			local fullBonus = HASCFG.SurvivorFullRoundBonus or 300
 			local pts = 100 + timePts + fullBonus
-			if LMSTriggered then pts = pts + (BearCFG.InfectionLMSBonus or 200) end
+			if LastHiderCalled then pts = pts + (HASCFG.LastHiderBonus or 200) end
 
 			if ply.PS_GivePoints then
 				ply:PS_GivePoints(pts)
@@ -481,7 +481,7 @@ function GM:RoundTimerEnd()
 		end
 	end
 
-	self:RoundEndWithResult(TEAM_VICTIMS, BearLang.VictimsWin)
+	self:RoundEndWithResult(TEAM_HIDE, HASLang.HidersWin)
 	timer.Simple(1, killall)
 end
 
@@ -510,17 +510,17 @@ function GM:CheckPlayerDeathRoundEnd()
 	-- One ending, because there is one round type: the round is over when nobody is hiding.
 	-- Seekers dying never ends it — they respawn — so the old normal-round branches (draw,
 	-- last-team-standing, total domination) had nothing left to decide and are gone.
-	local hidersAlive = Teams[TEAM_VICTIMS] or 0
+	local hidersAlive = Teams[TEAM_HIDE] or 0
 
-	if hidersAlive == 1 and not LMSTriggered then
+	if hidersAlive == 1 and not LastHiderCalled then
 		COREFW:Dbg("LMS", "[CheckPlayerDeathRoundEnd] hidersAlive=1, triggering LMS!")
-		self:CheckLastManStanding()
+		self:CheckLastHider()
 	end
 
 	if hidersAlive == 0 and SeekerChosen then
-		SafeEnd(TEAM_BEAR, BearLang.BearWin)
+		SafeEnd(TEAM_SEEK, HASLang.SeekersWin)
 		for _, p in pairs(player.GetAll()) do
-			if p:Team() == TEAM_BEAR and p.PS_GivePoints then
+			if p:Team() == TEAM_SEEK and p.PS_GivePoints then
 				p:PS_GivePoints(200); p:PS_Notify("Everyone found! +200 points")
 			end
 		end
@@ -559,40 +559,40 @@ function GM:Think()
 	local plys = player.GetAll()
 
 	-- Build the living-victim list once per tick and hand it to the class Think.
-	-- The Bear class used to call team.GetPlayers(TEAM_VICTIMS) itself, which meant one
+	-- The HAS class used to call team.GetPlayers(TEAM_HIDE) itself, which meant one
 	-- table allocation and a full scan *per bear* — during a late infection round with
 	-- 28 bears that was ~28 allocations and 100+ distance checks every tick.
 	--
 	-- Gated on the same condition the consumer uses. CLASS:Think bails immediately unless
-	-- Bear.IsBearReleased is set, which covers every pre-release tick of every round — the
+	-- HAS.IsSeekerLoose is set, which covers every pre-release tick of every round — the
 	-- list was being built and trimmed for a reader that had already returned.
-	local liveVictims = Bear._VictimScratch or {}
-	Bear._VictimScratch = liveVictims
+	local liveHiders = HAS._HiderScratch or {}
+	HAS._HiderScratch = liveHiders
 
-	if Bear.IsBearReleased then
+	if HAS.IsSeekerLoose then
 		local n = 0
 		for i = 1, #plys do
 			local p = plys[i]
-			if p:Team() == TEAM_VICTIMS and p:Alive() then
+			if p:Team() == TEAM_HIDE and p:Alive() then
 				n = n + 1
-				liveVictims[n] = p
+				liveHiders[n] = p
 			end
 		end
-		for i = n + 1, #liveVictims do liveVictims[i] = nil end
+		for i = n + 1, #liveHiders do liveHiders[i] = nil end
 
 		-- Dispatched to bears only. CLASS:Think is an empty function for Victims
-		-- (player_class/victims.lua) and absent for Spectator, so every non-bear player was
+		-- (player_class/hider.lua) and absent for Spectator, so every non-seeker player was
 		-- paying a CallClassFunction lookup and call per tick to reach a no-op.
 		for i = 1, #plys do
 			local p = plys[i]
-			if p:Team() == TEAM_BEAR then
-				p:CallClassFunction("Think", liveVictims)
+			if p:Team() == TEAM_SEEK then
+				p:CallClassFunction("Think", liveHiders)
 			end
 		end
-	elseif liveVictims[1] ~= nil then
+	elseif liveHiders[1] ~= nil then
 		-- Released flag just cleared (round end). Drop the stale references rather than
 		-- pinning those player entities until the next round populates the list.
-		for i = 1, #liveVictims do liveVictims[i] = nil end
+		for i = 1, #liveHiders do liveHiders[i] = nil end
 	end
 
 	-- Game time limit check
@@ -622,15 +622,15 @@ end
 
 -- Turns player collision on or off for everyone currently alive, for a mode that wants it.
 --
--- Sets the runtime override rather than BearCFG, deliberately: BearCFG is static config, so
+-- Sets the runtime override rather than HASCFG, deliberately: HASCFG is static config, so
 -- writing to it from a round would persist past that round and quietly become the new
--- default. Bear.ForcePlayerCollision is cleared in OnRoundEnd, so a round that turns this
+-- default. HAS.ForcePlayerCollision is cleared in OnRoundEnd, so a round that turns this
 -- on cannot leak it into the next one even if it ends early or errors partway through.
 --
---   Bear.SetPlayerCollision(true)   -- during the round
---   Bear.SetPlayerCollision(nil)    -- back to whatever BearCFG says
-function Bear.SetPlayerCollision(enabled)
-	Bear.ForcePlayerCollision = enabled
+--   HAS.SetPlayerCollision(true)   -- during the round
+--   HAS.SetPlayerCollision(nil)    -- back to whatever HASCFG says
+function HAS.SetPlayerCollision(enabled)
+	HAS.ForcePlayerCollision = enabled
 
 	for _, p in ipairs(player.GetAll()) do
 		if p.ApplyCollisionRules then p:ApplyCollisionRules() end
@@ -663,13 +663,13 @@ function GM:PlayerInitialSpawn(pl)
 			pl:SetTeam(TEAM_SPECTATOR)
 			COREFW:Dbg("TEAM", "Auto-spectate (cvar): " .. pl:Nick())
 		else
-			self:PlayerJoinTeam(pl, TEAM_VICTIMS)
+			self:PlayerJoinTeam(pl, TEAM_HIDE)
 			COREFW:Dbg("TEAM", "Auto-join Victims: " .. pl:Nick())
 		end
 
 		-- Sync round state to late-joiners so their HUD is correct
 		if SeekerChosen then
-			net.Start("InfectionClientHud") net.WriteBool(true) net.Send(pl)
+			net.Start("HAS_SeekerState") net.WriteBool(true) net.Send(pl)
 			COREFW:Dbg("INFECT", "Synced seeker state to late-joiner: " .. pl:Nick())
 		end
 	end)
@@ -728,7 +728,7 @@ function GM:PlayerLoadout(pl)
 	pl:OnLoadout()
 
 	-- Bears/infected NEVER get weapons — strip as safety net
-	if pl:Team() == TEAM_BEAR then
+	if pl:Team() == TEAM_SEEK then
 		pl:StripWeapons()
 		pl:StripAmmo()
 		pl:Give("ps_empty_hands")
@@ -765,17 +765,17 @@ function GM:PlayerDeathThink(ply)
 	local t = ply:Team()
 
 	-- Infection respawning: victim -> infected bear at death location
-	if t == TEAM_VICTIMS and self:InRound() and SeekerChosen then
+	if t == TEAM_HIDE and self:InRound() and SeekerChosen then
 		COREFW:Dbg("DEATH", "Caught: " .. ply:Nick() .. " -> seeker")
 
 		-- Check LMS BEFORE changing team (exclude this player from count)
 		COREFW:Dbg("LMS", "[PlayerDeathThink] calling CheckLastManStanding for convert: " .. ply:Nick() .. " team=" .. ply:Team() .. " alive=" .. tostring(ply:Alive()))
-		self:CheckLastManStanding(ply)
+		self:CheckLastHider(ply)
 
 		-- Store death position for respawn
 		local deathPos = ply._InfectDeathPos
 
-		ply:SetTeam(TEAM_BEAR)
+		ply:SetTeam(TEAM_SEEK)
 		ply:Spawn()
 
 		-- Teleport to death position
@@ -788,7 +788,7 @@ function GM:PlayerDeathThink(ply)
 		end
 
 		-- Notify clients for screen effect
-		net.Start("InfectionConvert")
+		net.Start("HAS_Caught")
 			net.WriteEntity(ply)
 		net.Broadcast()
 
@@ -796,14 +796,14 @@ function GM:PlayerDeathThink(ply)
 	end
 
 	-- Infected bears respawn during infection rounds
-	if t == TEAM_BEAR and self:InRound() and SeekerChosen then
+	if t == TEAM_SEEK and self:InRound() and SeekerChosen then
 		ply:Spawn(); return
 	end
 	-- Intermission: send dead seekers back to the hider team. Gated on SeekerChosen, which
 	-- stays true until OnPreRoundStart clears it, so this only runs for a round that
 	-- actually got as far as having a seeker.
-	if t == TEAM_BEAR and not self:InRound() and SeekerChosen then
-		ply:SetTeam(TEAM_VICTIMS)
+	if t == TEAM_SEEK and not self:InRound() and SeekerChosen then
+		ply:SetTeam(TEAM_HIDE)
 	end
 
 	ply.DeathTime = ply.DeathTime or CurTime()
@@ -848,29 +848,29 @@ function GM:DoPlayerDeath(ply, attacker, dmg)
 	end
 
 	-- Check Last Hider after a hider is caught
-	if SeekerChosen and ply:Team() == TEAM_VICTIMS then
+	if SeekerChosen and ply:Team() == TEAM_HIDE then
 		-- Award partial survival points
-		if ply._InfectionSurviveStart and ply.PS_GivePoints then
-			local survived = CurTime() - ply._InfectionSurviveStart
+		if ply._HiddenSince and ply.PS_GivePoints then
+			local survived = CurTime() - ply._HiddenSince
 			-- Time only. The per-kill term is gone with the guns: there is nothing for a
 			-- hider to kill, so it could only ever have added zero.
-			local timePts = math.floor(survived * (BearCFG.SurvivorPointsPerSec or 1))
+			local timePts = math.floor(survived * (HASCFG.SurvivorPointsPerSec or 1))
 			if timePts > 0 then
 				ply:PS_GivePoints(timePts)
 				ply:PS_Notify("Stayed hidden " .. math.floor(survived) .. "s! +" .. timePts .. " points")
 			end
 		end
-		ply._InfectionSurviveStart = nil
+		ply._HiddenSince = nil
 
 		-- Immediate check excluding the dying player
 		COREFW:Dbg("LMS", "[DoPlayerDeath] calling CheckLastManStanding (immediate) for: " .. ply:Nick() .. " team=" .. ply:Team() .. " alive=" .. tostring(ply:Alive()))
-		self:CheckLastManStanding(ply)
+		self:CheckLastHider(ply)
 
 		-- Delayed backup check (lets death fully process for edge cases like admin slay)
 		timer.Simple(0.3, function()
 			if GAMEMODE then
 				COREFW:Dbg("LMS", "[DoPlayerDeath] calling CheckLastManStanding (delayed 0.3s backup)")
-				GAMEMODE:CheckLastManStanding()
+				GAMEMODE:CheckLastHider()
 			end
 		end)
 	end
@@ -925,7 +925,7 @@ function GM:AutoTeam(pl)
 	-- "changeteam", which forwards to it) in console to kill themselves off the bear
 	-- team — ending a normal round outright, since bears don't respawn there.
 	-- Joining is still allowed for UNASSIGNED/CONNECTING players and between rounds.
-	if self:InRound() and (pl:Team() == TEAM_BEAR or pl:Team() == TEAM_VICTIMS) then
+	if self:InRound() and (pl:Team() == TEAM_SEEK or pl:Team() == TEAM_HIDE) then
 		COREFW:Dbg("TEAM", "AutoTeam denied mid-round for " .. pl:Nick() .. " (team " .. pl:Team() .. ")")
 		pl:ChatPrint("You can't switch teams during a round.")
 		return
@@ -933,7 +933,7 @@ function GM:AutoTeam(pl)
 
 	-- Bots always go to victims (they don't have client cvars)
 	if pl:IsBot() then
-		self:PlayerJoinTeam(pl, TEAM_VICTIMS)
+		self:PlayerJoinTeam(pl, TEAM_HIDE)
 		return
 	end
 
@@ -941,7 +941,7 @@ function GM:AutoTeam(pl)
 	if pl:GetInfoNum("bear_spectate", 0) == 1 then
 		self:PlayerJoinTeam(pl, TEAM_SPECTATOR)
 	else
-		self:PlayerJoinTeam(pl, TEAM_VICTIMS)
+		self:PlayerJoinTeam(pl, TEAM_HIDE)
 	end
 end
 
@@ -1033,7 +1033,7 @@ end
 function GM:PlayerDisconnected(ply)
 	PrintMessage(HUD_PRINTTALK, ply:Name() .. " has left the server.")
 
-	-- No seeker replacement on disconnect. Bear Hunt refilled the bear slot because bears
+	-- No seeker replacement on disconnect. HAS Hunt refilled the bear slot because bears
 	-- were a fixed draw made before the round: lose one and the round could be left with
 	-- nobody hunting. Here the seekers are ex-hiders, so pulling a replacement out of the
 	-- hider pool would drain the people the round is waiting on, one disconnect at a time.

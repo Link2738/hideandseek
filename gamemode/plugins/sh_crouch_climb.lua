@@ -14,13 +14,13 @@
 -- =========================================================================
 if SERVER then
 	hook.Add("InitPostEntity", "BearHuntMovementCVars", function()
-		game.ConsoleCommand("sv_airaccelerate " .. (BearCFG.AirAccelerate or 800) .. "\n")
-		game.ConsoleCommand("sv_gravity "        .. (BearCFG.Gravity        or 525) .. "\n")
-		print("[BearHunt] sv_airaccelerate=" .. (BearCFG.AirAccelerate or 800) .. " sv_gravity=" .. (BearCFG.Gravity or 525))
+		game.ConsoleCommand("sv_airaccelerate " .. (HASCFG.AirAccelerate or 800) .. "\n")
+		game.ConsoleCommand("sv_gravity "        .. (HASCFG.Gravity        or 525) .. "\n")
+		print("[BearHunt] sv_airaccelerate=" .. (HASCFG.AirAccelerate or 800) .. " sv_gravity=" .. (HASCFG.Gravity or 525))
 	end)
 
 	hook.Add("PlayerSpawn", "BearHuntApplyStepSize", function(ply)
-		ply:SetStepSize(BearCFG.StepSize or 24)
+		ply:SetStepSize(HASCFG.StepSize or 24)
 	end)
 end
 

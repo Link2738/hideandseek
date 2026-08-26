@@ -1,32 +1,31 @@
 --[[
-	Bear vs. Victims v2 - Language System
+	Hide and Seek - Language System
 	Loads language files and provides client convar switching.
 ]]
 
-BearLang = BearLang or {}
+HASLang = HASLang or {}
 
 -- Defaults (overwritten by lang file)
-BearLang.gmhelp              = "Welcome to Bear vs. Victims!"
-BearLang.bearunfrozentimer   = "Bear will be unfrozen in "
-BearLang.bearisfree          = "Bear is now free! Good luck!"
-BearLang.bearAFK             = "Bear was AFK and sent to spectators."
-BearLang.VictimsWin          = "Time Up - Victims Win!"
-BearLang.BearWin             = "Bear Wins!"
-BearLang.DrawRnd             = "Draw, everyone loses!"
-BearLang.plyIsNowSpec        = " is now Spectating."
-BearLang.plyIsNowTeam        = " is now "
-BearLang.VictimsTeamName     = "Victims"
-BearLang.BearTeamName    = "Bear"
-BearLang.OnInfectionRound    = "Infection mode activated. During this round, all died Victims become Bears."
+HASLang.gmhelp              = "Welcome to Hide and Seek!"
+HASLang.hidetimer           = "A seeker is chosen in "
+HASLang.seekerchosen        = "A seeker has been chosen. Run."
+HASLang.seekerAFK           = "The seeker was AFK and sent to spectators."
+HASLang.HidersWin           = "Time Up - the Hiders Win!"
+HASLang.SeekersWin          = "Everyone was found - the Seekers Win!"
+HASLang.DrawRnd             = "Draw, everyone loses!"
+HASLang.plyIsNowSpec        = " is now Spectating."
+HASLang.plyIsNowTeam        = " is now "
+HASLang.HidersTeamName      = "Hiders"
+HASLang.SeekersTeamName     = "Seekers"
 
 if SERVER then
 	-- Send all lang files to clients and load the default one
 	COREFW:IncludeDir("lang")
-	include("lang/cl_" .. BearCFG.ServerDefaultLang .. ".lua")
+	include("lang/cl_" .. HASCFG.ServerDefaultLang .. ".lua")
 end
 
 if CLIENT then
-	local cvarObj = CreateClientConVar("bear_lang", BearCFG.ServerDefaultLang, true)
+	local cvarObj = CreateClientConVar("bear_lang", HASCFG.ServerDefaultLang, true)
 
 	cvars.AddChangeCallback("bear_lang", function(_, oldval, newval)
 		local path = "lang/cl_" .. newval .. ".lua"
@@ -45,6 +44,6 @@ if CLIENT then
 		if file.Exists(path, "LUA") then include(path) end
 	end
 
-	Bear = Bear or {}
-	Bear.CurrentLang = bear_lang and bear_lang:GetString() or "english"
+	HAS = HAS or {}
+	HAS.CurrentLang = bear_lang and bear_lang:GetString() or "english"
 end

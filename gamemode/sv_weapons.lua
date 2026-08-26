@@ -9,7 +9,7 @@
 ]]
 
 -- Static whitelist for SWEPs that aren't PointShop items (rarely needed)
-local WeaponWhitelist = BearCFG.WeaponWhitelist or {}
+local WeaponWhitelist = HASCFG.WeaponWhitelist or {}
 
 local function IsWhitelistedWeapon(ply, class)
 	-- 1. Static config whitelist

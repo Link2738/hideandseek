@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Admin Commands
+	HAS vs. Victims v2 - Admin Commands
 	ULX commands for server administration
 ]]
 
@@ -40,7 +40,7 @@ local function ulx_spawnbots(calling_ply, num_bots)
 			-- Auto-team bots to victims
 			timer.Simple(0.5, function()
 				if IsValid(bot) then
-					bot:SetTeam(TEAM_VICTIMS)
+					bot:SetTeam(TEAM_HIDE)
 				end
 			end)
 		end

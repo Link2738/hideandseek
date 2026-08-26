@@ -1,36 +1,36 @@
 --[[
-	Bear vs. Victims v2 - Game Configuration
+	HAS vs. Victims v2 - Game Configuration
 	Edit these values to customise your server.
 ]]
 
-BearCFG = BearCFG or {}
+HASCFG = HASCFG or {}
 
 -- Debug mode (prints verbose info to console – set false for production)
-BearCFG.Debug = true
+HASCFG.Debug = true
 
 -- Language
-BearCFG.ServerDefaultLang = "english"
+HASCFG.ServerDefaultLang = "english"
 
 -- Round timings
-BearCFG.BearStuckTime    = 20       -- seconds before Bear unfreezes
-BearCFG.BearAFKtime      = 40       -- AFK timeout
-BearCFG.RoundTime        = 60*4+30  -- round length (seconds)
-BearCFG.RoundEndsTime    = 5        -- seconds to show win text
-BearCFG.RoundLimit       = 8        -- rounds before mapvote
-BearCFG.GameLength        = 40      -- total game length (minutes)
+HASCFG.HideTime    = 20       -- seconds before HAS unfreezes
+HASCFG.SeekerAFKtime      = 40       -- AFK timeout
+HASCFG.RoundTime        = 60*4+30  -- round length (seconds)
+HASCFG.RoundEndsTime    = 5        -- seconds to show win text
+HASCFG.RoundLimit       = 8        -- rounds before mapvote
+HASCFG.GameLength        = 40      -- total game length (minutes)
 
 -- Models
-BearCFG.VictimModel      = "models/gemboi/pokemon/zinnia/zinnia.mdl"
-BearCFG.BearModel        = "models/gemboi/ssbu/ice_climbers/polar_bear.mdl"
+HASCFG.HiderModel      = "models/gemboi/pokemon/zinnia/zinnia.mdl"
+HASCFG.SeekerModel        = "models/gemboi/ssbu/ice_climbers/polar_bear.mdl"
 -- Movement
-BearCFG.StepSize                  = 48    -- engine step-up height (default 18); higher = easier to walk over ledges/rough geo
-BearCFG.AirAccelerate             = 500    -- sv_airaccelerate (default 10); 800 = proper surf feel
-BearCFG.Gravity                   = 525    -- sv_gravity (default 600); lower = stay on ramps longer
+HASCFG.StepSize                  = 48    -- engine step-up height (default 18); higher = easier to walk over ledges/rough geo
+HASCFG.AirAccelerate             = 500    -- sv_airaccelerate (default 10); 800 = proper surf feel
+HASCFG.Gravity                   = 525    -- sv_gravity (default 600); lower = stay on ramps longer
 
 -- Physics
-BearCFG.RealisticFallDamage = false
-BearCFG.FreezeCam        = true
-BearCFG.FreezeCamTime    = 5
+HASCFG.RealisticFallDamage = false
+HASCFG.FreezeCam        = true
+HASCFG.FreezeCamTime    = 5
 -- Player-vs-player physical interaction. Both default OFF.
 --
 -- Bears kill any victim they touch, so cross-team collision has no gameplay role, and
@@ -43,83 +43,81 @@ BearCFG.FreezeCamTime    = 5
 --                     it applies an impulse to shove overlapping players apart, and it is
 --                     the more likely source of "players pushing each other" of the two.
 --
--- All-or-nothing. A round that wants collision calls Bear.SetPlayerCollision(true), which
+-- All-or-nothing. A round that wants collision calls HAS.SetPlayerCollision(true), which
 -- overrides this for the round and is cleared at round end. See PLAYER:ApplyCollisionRules
 -- in shared.lua.
-BearCFG.PlayerCollision = false
-BearCFG.PlayerPushApart = false
-BearCFG.SpectateOnlyOwnTeam = true
-BearCFG.DisableSplashScreen = false
+HASCFG.PlayerCollision = false
+HASCFG.PlayerPushApart = false
+HASCFG.SpectateOnlyOwnTeam = true
+HASCFG.DisableSplashScreen = false
 
--- Player speeds
-BearCFG.VictimsSpeed     = 240
-BearCFG.VictimsRunSpeed  = 300
-BearCFG.VictimsDuckSpeed = 0.2
-BearCFG.JumpPower        = 250
-BearCFG.BearSpeed        = 240
-BearCFG.BearRunSpeed     = 320
-BearCFG.BearDuckSpeed    = 0.2
-
--- Big map list (maps that get extra bears)
-BearCFG.BigMaps = { "big_map", "another_big_map" }
+-- Player speeds. Kept per team on purpose: appearance is shared between the two, but a
+-- seeker moving differently from a hider is the point.
+HASCFG.HiderSpeed       = 240
+HASCFG.HiderRunSpeed    = 300
+HASCFG.HiderDuckSpeed   = 0.2
+HASCFG.JumpPower        = 250
+HASCFG.SeekerWalkSpeed  = 240
+HASCFG.SeekerRunSpeed   = 320
+HASCFG.SeekerDuckSpeed  = 0.2
 
 -- Taunts
-BearCFG.Taunts     = true
-BearCFG.TauntsDir  = "bear/taunts"
+HASCFG.Taunts     = true
+HASCFG.TauntsDir  = "bear/taunts"
 
 -- HUD images (set false if you don't have custom materials)
-BearCFG.HudImages     = true
-BearCFG.EndRoundMusic = false
+HASCFG.HudImages     = true
+HASCFG.EndRoundMusic = false
 
 -- Stamina system (integrated BurgerStamina)
-BearCFG.StaminaEnabled   = true       -- false to disable sprint stamina entirely
-BearCFG.StaminaMax       = 100        -- max stamina pool
-BearCFG.StaminaDecayMul  = 0.5        -- how fast stamina drains while sprinting
-BearCFG.StaminaRegenMul  = 1          -- how fast stamina regenerates
-BearCFG.StaminaRegenDelay = 1.25      -- seconds after sprinting before regen starts
+HASCFG.StaminaEnabled   = true       -- false to disable sprint stamina entirely
+HASCFG.StaminaMax       = 100        -- max stamina pool
+HASCFG.StaminaDecayMul  = 0.5        -- how fast stamina drains while sprinting
+HASCFG.StaminaRegenMul  = 1          -- how fast stamina regenerates
+HASCFG.StaminaRegenDelay = 1.25      -- seconds after sprinting before regen starts
 
 -- Pointshop integration
-BearCFG.TauntPoints      = true
-BearCFG.ShortTauntPoints  = 5
-BearCFG.LongTauntPoints   = 10
-BearCFG.PSkey             = KEY_F8
+HASCFG.TauntPoints      = true
+HASCFG.ShortTauntPoints  = 5
+HASCFG.LongTauntPoints   = 10
+HASCFG.PSkey             = KEY_F8
 
 -- Round shape
-BearCFG.HideTime              = 12      -- seconds everyone gets to hide before the seeker is picked
-BearCFG.InfectionConvertHP    = 100     -- seeker health
-BearCFG.InfectionConvertSpeed = 300     -- seeker run speed
-BearCFG.InfectionConvertDelay = 3       -- seconds before a newly-caught seeker can catch
+HASCFG.HideTime              = 12      -- seconds everyone gets to hide before the seeker is picked
+HASCFG.SeekerHP    = 100     -- seeker health
+HASCFG.SeekerSpeed = 300     -- seeker run speed
+HASCFG.SeekerCatchDelay = 3       -- seconds before a newly-caught seeker can catch
 
 -- Last Hider
-BearCFG.InfectionLMSBonus     = 400     -- bonus points for being the last hider at the buzzer
-BearCFG.InfectionLMSPerBear   = 15      -- additional bonus points per alive seeker when it triggers
-BearCFG.InfectionLMSSpeedBoost = 40      -- extra run speed for the last hider
-BearCFG.InfectionLMSHP         = 200     -- health given to the last hider
-BearCFG.InfectionLMSRegen      = 3       -- HP regen per second for the last hider
-BearCFG.InfectionLMSRegenCap   = 200     -- max HP the regen can reach
+HASCFG.LastHiderBonus     = 400     -- bonus points for being the last hider at the buzzer
+HASCFG.LastHiderPerBear   = 15      -- additional bonus points per alive seeker when it triggers
+HASCFG.LastHiderSpeedBoost = 40      -- extra run speed for the last hider
+HASCFG.LastHiderHP         = 200     -- health given to the last hider
+HASCFG.LastHiderRegen      = 3       -- HP regen per second for the last hider
+HASCFG.LastHiderRegenCap   = 200     -- max HP the regen can reach
 
 -- Survivor rewards: points for staying hidden
-BearCFG.SurvivorPointsPerSec   = 1       -- points per second spent hidden
-BearCFG.SurvivorFullRoundBonus = 300     -- bonus for lasting the whole round
+HASCFG.SurvivorPointsPerSec   = 1       -- points per second spent hidden
+HASCFG.SurvivorFullRoundBonus = 300     -- bonus for lasting the whole round
 
 
 -- Weapon whitelist: SWEPs that bypass pickup restrictions (e.g. pointshop items)
 -- Add classnames like "weapon_myswep" here. Anything prefixed "ps_" is auto-allowed.
-BearCFG.WeaponWhitelist = {
+HASCFG.WeaponWhitelist = {
 
 
 }
 
 -- Non-player damage suppression (map trigger_hurt, env_fire, world, etc.)
 -- Set true to BLOCK that damage type from all non-player sources.
-BearCFG.SuppressFallDamage        = false  -- fall damage (overrides RealisticFallDamage when true)
-BearCFG.SuppressTriggerHurt       = true   -- trigger_hurt brush zones (incl. water kill zones)
-BearCFG.SuppressFireDamage        = true   -- env_fire / ignite
-BearCFG.SuppressExplosionDamage   = false  -- explosion damage from non-player sources
-BearCFG.SuppressDrownDamage       = false   -- drowning underwater
-BearCFG.SuppressPoisonDamage      = true   -- poison/radiation
-BearCFG.SuppressDoorCrush         = true   -- func_door / func_door_rotating crush
-BearCFG.SuppressWorldDamage       = true   -- generic world crush (not doors)
+HASCFG.SuppressFallDamage        = false  -- fall damage (overrides RealisticFallDamage when true)
+HASCFG.SuppressTriggerHurt       = true   -- trigger_hurt brush zones (incl. water kill zones)
+HASCFG.SuppressFireDamage        = true   -- env_fire / ignite
+HASCFG.SuppressExplosionDamage   = false  -- explosion damage from non-player sources
+HASCFG.SuppressDrownDamage       = false   -- drowning underwater
+HASCFG.SuppressPoisonDamage      = true   -- poison/radiation
+HASCFG.SuppressDoorCrush         = true   -- func_door / func_door_rotating crush
+HASCFG.SuppressWorldDamage       = true   -- generic world crush (not doors)
 
 -- Permissions
 CORE = CORE or {}

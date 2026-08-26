@@ -1,5 +1,5 @@
 --[[
-    Bear vs. Victims - Taunt System (client)
+    HAS vs. Victims - Taunt System (client)
     Detects F4 key press and asks the server to play a taunt.
 ]]
 

@@ -1,25 +1,27 @@
 -- English localization file
 
-BearLang.gmhelp = [[Welcome to Bear Hunt! Every round, a player will be chosen randomly to be the Bear. 
+HASLang.gmhelp = [[Welcome to Hide and Seek!
 
-After 20 seconds, the Bear is released and his objective is to catch everyone before the timer ends.
+Every round starts with everyone hiding. After a few seconds one player is picked to seek,
+wherever they happen to be standing.
 
-To do so, he must touch the players that he wants to catch.
+Anyone the seeker touches joins them and starts seeking too, so the hunt grows as the round
+goes on. Hiders win by lasting until the clock runs out; seekers win by finding everyone.
+
+Seekers are outlined. Hiders are not.
 
 Have fun!]]
 
-BearLang.bearunfrozentimer = "Bear will be unfrozen in "
-BearLang.bearisfree        = "Bear is now free! Good luck!"
-BearLang.bearAFK           = "Bear didn't move since the round started, and was sent to spectators for being AFK."
-BearLang.VictimsWin        = "Time Up - Victims Wins!"
-BearLang.BearWin           = "Bear Wins!"
-BearLang.DrawRnd           = "Draw, everyone loses!"
-BearLang.plyIsNowSpec      = " is now Spectating."
-BearLang.plyIsNowTeam      = " is now "
+HASLang.hidetimer        = "A seeker is chosen in "
+HASLang.seekerchosen     = "A seeker has been chosen. Run."
+HASLang.seekerAFK        = "The seeker didn't move since the round started, and was sent to spectators for being AFK."
+HASLang.HidersWin        = "Time Up - the Hiders Win!"
+HASLang.SeekersWin       = "Everyone was found - the Seekers Win!"
+HASLang.DrawRnd          = "Draw, everyone loses!"
+HASLang.plyIsNowSpec     = " is now Spectating."
+HASLang.plyIsNowTeam     = " is now "
 
-BearLang.VictimsTeamName   = "Victims"
-BearLang.BearTeamName  = "Bear"
+HASLang.HidersTeamName   = "Hiders"
+HASLang.SeekersTeamName  = "Seekers"
 
-BearLang.OnInfectionRound  = "Infection mode activated. During this round, all died Victims become Bears."
-
-GM.SuicideString = "has been mauled."
+GM.SuicideString = "gave themselves up."

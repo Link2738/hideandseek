@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Death Notices
+	HAS vs. Victims v2 - Death Notices
 	Split out of init.lua (pure code-motion; no behaviour change).
 	Net strings (PlayerKilledByPlayer / PlayerKilledSelf / PlayerKilled) are still
 	registered in init.lua's network-strings block.

@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Custom Modern HUD
+	HAS vs. Victims v2 - Custom Modern HUD
 	All drawn with draw.RoundedBox / draw.SimpleText  (NO Fretta VGUI panels).
 	------------------------------------------------------
 ]]
@@ -31,8 +31,8 @@ local col_dimmed      = Color(115, 115, 115, 255)
 -- INFECTION STATE (set by cl_init.lua net receiver)
 -- ============================================================================
 
-Bear = Bear or {}
-Bear.IsInfectionRound = false
+HAS = HAS or {}
+HAS.SeekerChosen = false
 
 -- ============================================================================
 -- LERPED VALUES – smooths HUD bar animations
@@ -92,7 +92,7 @@ local function BearHUDPaint()
 	-- ----------------------------------------------------------------
 	-- BOTTOM-LEFT: Health / Stamina / Character image
 	-- ----------------------------------------------------------------
-	local hasStamina = BearCFG.StaminaEnabled
+	local hasStamina = HASCFG.StaminaEnabled
 	local blW, blH = 320, hasStamina and 110 or 86
 	local blX, blY = 20, sh - blH - 20
 
@@ -177,7 +177,7 @@ local function BearHUDPaint()
 
 	-- Left: Round number
 	if roundNum > 0 then
-		draw.SimpleText("Round " .. roundNum .. "/" .. BearCFG.RoundLimit, "BearHUD_Small", barX + 14, barY + barH / 2, col_round, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		draw.SimpleText("Round " .. roundNum .. "/" .. HASCFG.RoundLimit, "BearHUD_Small", barX + 14, barY + barH / 2, col_round, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
 
 	-- Center: Timer
@@ -189,7 +189,7 @@ local function BearHUDPaint()
 	end
 
 	-- Right: Infection / Normal badge
-	if Bear.IsInfectionRound then
+	if HAS.SeekerChosen then
 		-- Pulsing red text for infection
 		local pulse = math.abs(math.sin(CurTime() * 3)) * 55 + 200
 		draw.SimpleText("INFECTION", "BearHUD_Small", barX + barW - 14, barY + barH / 2, Color(pulse, 40, 40, 255), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
@@ -200,19 +200,19 @@ local function BearHUDPaint()
 	-- ----------------------------------------------------------------
 	-- TOP-CENTER: Survivor count during infection
 	-- ----------------------------------------------------------------
-	if Bear.IsInfectionRound and alive then
+	if HAS.SeekerChosen and alive then
 		-- FIX: Cache survivor count — was calling team.GetPlayers() (new table) every frame.
 		-- Now updates at most every 0.5s.
 		local now = CurTime()
-		if not Bear._cachedSurvivors or not Bear._cachedSurvivorsTime or now - Bear._cachedSurvivorsTime > 0.5 then
+		if not HAS._cachedSurvivors or not HAS._cachedSurvivorsTime or now - HAS._cachedSurvivorsTime > 0.5 then
 			local count = 0
-			for _, p in ipairs(team.GetPlayers(TEAM_VICTIMS)) do
+			for _, p in ipairs(team.GetPlayers(TEAM_HIDE)) do
 				if p:Alive() and not p:IsObserver() then count = count + 1 end
 			end
-			Bear._cachedSurvivors = count
-			Bear._cachedSurvivorsTime = now
+			HAS._cachedSurvivors = count
+			HAS._cachedSurvivorsTime = now
 		end
-		local survivors = Bear._cachedSurvivors or 0
+		local survivors = HAS._cachedSurvivors or 0
 
 		local scW, scH = 280, 42
 		local scX = sw / 2 - scW / 2
@@ -232,18 +232,18 @@ local function BearHUDPaint()
 	end
 
 	-- ----------------------------------------------------------------
-	-- CENTER: Bear countdown banner (hidden during infection rounds)
+	-- CENTER: hiding-window countdown (goes away once the seeker exists)
 	-- ----------------------------------------------------------------
-	if not (Bear and Bear.IsInfectionRound) then
+	if not (HAS and HAS.SeekerChosen) then
 		local roundStart = GetGlobalFloat("RoundStartTime", 0)
 		if roundStart > 0 then
-			local remain = (BearCFG.BearStuckTime - (CurTime() - roundStart)) + 1
+			local remain = (HASCFG.HideTime - (CurTime() - roundStart)) + 1
 			local bannerMsg
 
 			if remain < 1 and remain > -6 then
-				bannerMsg = BearLang.bearisfree
+				bannerMsg = HASLang.seekerchosen
 			elseif remain > 0 then
-				bannerMsg = BearLang.bearunfrozentimer .. math.Round(remain)
+				bannerMsg = HASLang.hidetimer .. math.Round(remain)
 			end
 
 			if bannerMsg then

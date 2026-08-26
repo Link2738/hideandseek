@@ -1,7 +1,8 @@
 --[[
 	Hide and Seek - Round System
+	(was HAS Hunt's sv_infection.lua)
 
-	This was Bear Hunt's *infection* system: a special round type that fired on a random
+	This was HAS Hunt's *infection* system: a special round type that fired on a random
 	roll, in which a hidden alpha emerged from the crowd and every victim it caught joined
 	its side. It ran maybe one round in four.
 
@@ -20,24 +21,24 @@
 -- GLOBAL so init.lua's lifecycle hooks can see them across the include boundary.
 -- Do NOT make these local.
 SeekerChosen = false                   -- true once a seeker exists; false during the hiding window
-LMSTriggered = false                   -- has Last Hider been announced this round
+LastHiderCalled = false                   -- has Last Hider been announced this round
 local RoundLiveTime = 0                -- CurTime() when the seeker was picked (for survivor rewards)
 
 -- Pick the round's seeker out of the hiders, in place, once the hiding window is up.
 --
--- Exactly one, always. Bear Hunt scaled its bear count with the playercount because bears
+-- Exactly one, always. HAS Hunt scaled its bear count with the playercount because bears
 -- were drawn before the round started and had to hold a whole map on their own. Here the
 -- seeker pool grows by itself every time somebody is caught, so seeding more than one only
 -- shortens the round.
-function InfectionActivate()
+function ChooseSeeker()
 	SeekerChosen = true
-	LMSTriggered = false
+	LastHiderCalled = false
 
 	COREFW:Dbg("INFECT", "Hiding window over - picking the seeker...")
 
 	-- Pick a random living hider to become the seeker
 	local candidates = {}
-	for _, p in ipairs(team.GetPlayers(TEAM_VICTIMS)) do
+	for _, p in ipairs(team.GetPlayers(TEAM_HIDE)) do
 		if IsValid(p) and p:Alive() then
 			table.insert(candidates, p)
 		end
@@ -46,7 +47,7 @@ function InfectionActivate()
 	if #candidates == 0 then
 		COREFW:Dbg("INFECT", "ERROR: No living hiders to pick as seeker!")
 		SeekerChosen = false
-		net.Start("InfectionClientHud") net.WriteBool(false) net.Broadcast()
+		net.Start("HAS_SeekerState") net.WriteBool(false) net.Broadcast()
 
 		-- Nobody to promote, so the round would run to the timer with no seeker at all and
 		-- nobody able to catch anyone. Kick the round-end check instead of stranding it.
@@ -66,7 +67,7 @@ function InfectionActivate()
 
 	-- Straight onto the seeker team, with no flag set on the way. The alpha branch this
 	-- used to mark is gone: the first seeker is the same as every seeker caught after them.
-	seeker:SetTeam(TEAM_BEAR)
+	seeker:SetTeam(TEAM_SEEK)
 	seeker:Spawn()
 
 	-- Teleport back to where they were standing (among the victims)
@@ -79,21 +80,21 @@ function InfectionActivate()
 
 	-- Announce
 	PrintMessage(HUD_PRINTTALK, seeker:Nick() .. " is seeking! Anyone caught joins the hunt.")
-	net.Start("InfectionClientHud") net.WriteBool(true) net.Broadcast()
+	net.Start("HAS_SeekerState") net.WriteBool(true) net.Broadcast()
 
 	-- The seeker is immediately active (no freeze timer — they came out of the crowd)
-	Bear.IsBearReleased = true
+	HAS.IsSeekerLoose = true
 
 	-- Notify for seeker emergence effect
-	net.Start("InfectionConvert")
+	net.Start("HAS_Caught")
 		net.WriteEntity(seeker)
 	net.Broadcast()
 
 	-- Mark the start of the hunt for survivor reward tracking
 	RoundLiveTime = CurTime()
-	for _, v in ipairs(team.GetPlayers(TEAM_VICTIMS)) do
+	for _, v in ipairs(team.GetPlayers(TEAM_HIDE)) do
 		if IsValid(v) and v:Alive() then
-			v._InfectionSurviveStart = CurTime()
+			v._HiddenSince = CurTime()
 		end
 	end
 
@@ -101,19 +102,19 @@ function InfectionActivate()
 	timer.Simple(0.5, function()
 		if GAMEMODE then
 			COREFW:Dbg("LMS", "[InfectionActivate] calling CheckLastManStanding (post-seeker 0.5s)")
-			GAMEMODE:CheckLastManStanding()
+			GAMEMODE:CheckLastHider()
 		end
 	end)
 end
 
 -- Check if only 1 victim remains (Last Man Standing)
 -- excludePlayer: optional player to exclude from count (the one dying/converting)
-function GM:CheckLastManStanding(excludePlayer)
-	COREFW:Dbg("LMS", ">>> CheckLastManStanding CALLED | SeekerChosen=" .. tostring(SeekerChosen) .. " LMSTriggered=" .. tostring(LMSTriggered) .. " exclude=" .. tostring(excludePlayer))
+function GM:CheckLastHider(excludePlayer)
+	COREFW:Dbg("LMS", ">>> CheckLastManStanding CALLED | SeekerChosen=" .. tostring(SeekerChosen) .. " LMSTriggered=" .. tostring(LastHiderCalled) .. " exclude=" .. tostring(excludePlayer))
 	if not SeekerChosen then COREFW:Dbg("LMS", "  EARLY EXIT: no seeker yet") return end
-	if LMSTriggered then COREFW:Dbg("LMS", "  EARLY EXIT: LMS already triggered") return end
+	if LastHiderCalled then COREFW:Dbg("LMS", "  EARLY EXIT: LMS already triggered") return end
 
-	local victims = team.GetPlayers(TEAM_VICTIMS)
+	local victims = team.GetPlayers(TEAM_HIDE)
 	local alive = {}
 	for _, v in ipairs(victims) do
 		local isExcluded = (v == excludePlayer)
@@ -126,22 +127,22 @@ function GM:CheckLastManStanding(excludePlayer)
 
 	if #alive == 1 then
 		local lms = alive[1]
-		LMSTriggered = true
+		LastHiderCalled = true
 		COREFW:Dbg("INFECT", "LAST MAN STANDING: " .. lms:Nick())
 
 		-- Notify all clients
-		net.Start("InfectionLMS")
+		net.Start("HAS_LastHider")
 			net.WriteEntity(lms)
 		net.Broadcast()
 
 		-- === LMS HERO BUFF ===
 		-- Full health
-		local lmsHP = BearCFG.InfectionLMSHP or 200
+		local lmsHP = HASCFG.LastHiderHP or 200
 		lms:SetMaxHealth(lmsHP)
 		lms:SetHealth(lmsHP)
 
 		-- Speed boost
-		local lmsSpeed = BearCFG.InfectionLMSSpeedBoost or 40
+		local lmsSpeed = HASCFG.LastHiderSpeedBoost or 40
 		lms:SetRunSpeed(lms:GetRunSpeed() + lmsSpeed)
 		lms:SetWalkSpeed(lms:GetWalkSpeed() + math.floor(lmsSpeed * 0.5))
 
@@ -150,12 +151,12 @@ function GM:CheckLastManStanding(excludePlayer)
 
 		-- Adrenaline HP regen (ticks every second)
 		timer.Create("LMSRegen", 1, 0, function()
-			if not IsValid(lms) or not lms:Alive() or lms:Team() ~= TEAM_VICTIMS then
+			if not IsValid(lms) or not lms:Alive() or lms:Team() ~= TEAM_HIDE then
 				timer.Remove("LMSRegen")
 				return
 			end
-			local regen = BearCFG.InfectionLMSRegen or 3
-			local cap = BearCFG.InfectionLMSRegenCap or 200
+			local regen = HASCFG.LastHiderRegen or 3
+			local cap = HASCFG.LastHiderRegenCap or 200
 			if lms:Health() < cap then
 				lms:SetHealth(math.min(lms:Health() + regen, cap))
 			end
@@ -166,7 +167,7 @@ function GM:CheckLastManStanding(excludePlayer)
 		-- Award LMS bonus immediately (bear count bonus)
 		local bearCount = 0
 		for _, p in ipairs(player.GetAll()) do
-			if IsValid(p) and p:Alive() and (p:Team() == TEAM_BEAR) then
+			if IsValid(p) and p:Alive() and (p:Team() == TEAM_SEEK) then
 				bearCount = bearCount + 1
 			end
 		end
@@ -174,7 +175,7 @@ function GM:CheckLastManStanding(excludePlayer)
 		if bearCount >= 20 then
 			perBear = 20000
 		else
-			perBear = (BearCFG.InfectionLMSPerBear or 15) * bearCount
+			perBear = (HASCFG.LastHiderPerBear or 15) * bearCount
 		end
 		if lms.PS_GivePoints and perBear > 0 then
 			lms:PS_GivePoints(perBear)
@@ -185,6 +186,6 @@ function GM:CheckLastManStanding(excludePlayer)
 			end
 		end
 
-		COREFW:Dbg("INFECT", "LMS buffs applied: HP=" .. lmsHP .. " speed+=" .. lmsSpeed .. " regen=" .. (BearCFG.InfectionLMSRegen or 3) .. "/s wallhacks=ON bearBonus=" .. perBear)
+		COREFW:Dbg("INFECT", "LMS buffs applied: HP=" .. lmsHP .. " speed+=" .. lmsSpeed .. " regen=" .. (HASCFG.LastHiderRegen or 3) .. "/s wallhacks=ON bearBonus=" .. perBear)
 	end
 end

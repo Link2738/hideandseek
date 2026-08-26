@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Server Stamina System (authoritative)
+	HAS vs. Victims v2 - Server Stamina System (authoritative)
 
 	Rewritten from the original client-only BurgerStamina (which a cheater could just
 	not run -> infinite sprint). The server now owns the stamina value and enforces
@@ -9,19 +9,19 @@
 	Enforcement note: we strip IN_SPEED rather than clamping run speed on purpose, so
 	this never fights the LMS / Second Wind SetRunSpeed buffs in init.lua.
 
-	Controlled by BearCFG.StaminaEnabled.
+	Controlled by HASCFG.StaminaEnabled.
 ]]
 
 if not SERVER then return end
-if not BearCFG.StaminaEnabled then return end
+if not HASCFG.StaminaEnabled then return end
 
 util.AddNetworkString("BearStamina_Sync")    -- config (max + tuning) -> client HUD
 util.AddNetworkString("BearStamina_Update")  -- live value -> owning client HUD
 
-local MAX         = BearCFG.StaminaMax or 100
-local DECAY_MUL   = BearCFG.StaminaDecayMul or 0.5
-local REGEN_MUL   = BearCFG.StaminaRegenMul or 1
-local REGEN_DELAY = BearCFG.StaminaRegenDelay or 1.25
+local MAX         = HASCFG.StaminaMax or 100
+local DECAY_MUL   = HASCFG.StaminaDecayMul or 0.5
+local REGEN_MUL   = HASCFG.StaminaRegenMul or 1
+local REGEN_DELAY = HASCFG.StaminaRegenDelay or 1.25
 
 -- Rates chosen to match the original addon's feel (it used dt = FrameTime*5, draining
 -- dt*decay and regenerating dt*0.5*regen per frame -> these per-second equivalents).

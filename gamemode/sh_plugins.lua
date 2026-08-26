@@ -1,6 +1,6 @@
 -- Plugin system: allows devs to add files to gamemode/plugins/ folder
-BearCFG.Plugins  = BearCFG.Plugins  or {}
-BearLang.Plugins = BearLang.Plugins or {}
+HASCFG.Plugins  = HASCFG.Plugins  or {}
+HASLang.Plugins = HASLang.Plugins or {}
 
 if SERVER then
 	-- Server discovers plugins from disk and includes them
@@ -9,8 +9,8 @@ if SERVER then
 		COREFW:Include("plugins/" .. pluginFile)
 	end
 	-- Store the list so it can be sent to clients via shared table
-	BearCFG.Plugins._fileList = pluginFiles
-	print("[Bear] Plugins loaded: " .. #pluginFiles .. " file(s) (SERVER)")
+	HASCFG.Plugins._fileList = pluginFiles
+	print("[HAS] Plugins loaded: " .. #pluginFiles .. " file(s) (SERVER)")
 else
 	-- Client: file.Find with GAME/LUA doesn't reliably find gamemode files.
 	-- Instead, try common paths and include whatever works.
@@ -43,5 +43,5 @@ else
 			if ok then loaded = loaded + 1 end
 		end
 	end
-	print("[Bear] Plugins loaded: " .. loaded .. " file(s) (CLIENT)")
+	print("[HAS] Plugins loaded: " .. loaded .. " file(s) (CLIENT)")
 end

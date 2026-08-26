@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Shared Component
+	HAS vs. Victims v2 - Shared Component
 	A clean standalone gamemode (no Fretta dependency)
 	------------------------------------------------------
 ]]
@@ -24,7 +24,7 @@ function COREFW:Print(msg, clr)
 	clr = clr or color_white
 	if type(msg) == "table" then msg = table.concat(msg, " ") end
 	if type(msg) ~= "string" or msg == "" then return end
-	MsgC(Color(13, 86, 166), "[Bear] ", clr, msg .. "\n")
+	MsgC(Color(13, 86, 166), "[HAS] ", clr, msg .. "\n")
 end
 
 function COREFW:Good(msg)  if self.loglvl >= 3 then self:Print(msg, color_green)  end end
@@ -83,10 +83,10 @@ end
 
 timer.Create("COREFW_LogFlush", 2, 0, function() COREFW:LogFlush() end)
 
--- Debug print: only fires when BearCFG.Debug is true
+-- Debug print: only fires when HASCFG.Debug is true
 -- Tag format: [DBG:SV] or [DBG:CL] + category
 function COREFW:Dbg(category, msg)
-	if not BearCFG or not BearCFG.Debug then return end
+	if not HASCFG or not HASCFG.Debug then return end
 	local realm = SERVER and "SV" or "CL"
 	local prefix = "[DBG:" .. realm .. "] "
 	local cat = category and ("[" .. category .. "] ") or ""
@@ -99,7 +99,7 @@ concommand.Add("bear_debug_path", function()
 	COREFW:LogFlush()
 	local path = COREFW:LogFileName()
 	local size = file.Size(path, "DATA") or 0
-	MsgC(Color(100, 180, 255), "[Bear] ", color_white,
+	MsgC(Color(100, 180, 255), "[HAS] ", color_white,
 		string.format("debug dump: garrysmod/data/%s  (%.1f KB)\n", path, size / 1024))
 end)
 
@@ -172,7 +172,7 @@ include("sh_config.lua")
 
 -- Client appearance settings, and the Appearance-menu section that edits them.
 --
--- Must load before cl_init.lua, which reads BearClientCFG colours at file scope. cl_init
+-- Must load before cl_init.lua, which reads HASClientCFG colours at file scope. cl_init
 -- includes this file first, so that ordering holds.
 --
 -- cl_appearance.lua only registers a hook. If the pointshop addon is not installed the hook
@@ -301,15 +301,15 @@ end
 --                     is fully disabled — the likelier cause of players shoving each other.
 -- Player collision is all-or-nothing. Two levels, both global:
 --
---   Bear.ForcePlayerCollision   runtime override for a round or mode. nil = not overriding.
---                               Set via Bear.SetPlayerCollision; cleared at round end.
---   BearCFG.PlayerCollision     static default, off.
+--   HAS.ForcePlayerCollision   runtime override for a round or mode. nil = not overriding.
+--                               Set via HAS.SetPlayerCollision; cleared at round end.
+--   HASCFG.PlayerCollision     static default, off.
 --
 -- Checked with ~= nil rather than truthiness so a round can force collision OFF as
 -- explicitly as it can force it on.
 function meta:ApplyCollisionRules()
-	local collide = Bear and Bear.ForcePlayerCollision
-	if collide == nil then collide = BearCFG.PlayerCollision or false end
+	local collide = HAS and HAS.ForcePlayerCollision
+	if collide == nil then collide = HASCFG.PlayerCollision or false end
 
 	if collide then
 		-- Everyone solid, teammates included. The only thing that turns collision on is a
@@ -324,7 +324,7 @@ function meta:ApplyCollisionRules()
 		self:SetNoCollideWithTeammates(true)
 	end
 
-	self:SetAvoidPlayers(BearCFG.PlayerPushApart and true or false)
+	self:SetAvoidPlayers(HASCFG.PlayerPushApart and true or false)
 end
 
 function meta:CallClassFunction(name, ...)
@@ -408,32 +408,32 @@ include("sh_lang.lua")
 -- BEAR NAMESPACE
 -- ============================================================================
 
-Bear = Bear or {}
-Bear.IsBearReleased = false
+HAS = HAS or {}
+HAS.IsSeekerLoose = false
 
-function Bear:Print(msg, clr) COREFW:Print(msg, clr) end
-function Bear:Good(msg)       COREFW:Good(msg)       end
-function Bear:Warn(msg)       COREFW:Warn(msg)       end
-function Bear:Error(msg)      COREFW:Error(msg)      end
-function Bear:Dev(msg)        COREFW:Dev(msg)        end
+function HAS:Print(msg, clr) COREFW:Print(msg, clr) end
+function HAS:Good(msg)       COREFW:Good(msg)       end
+function HAS:Warn(msg)       COREFW:Warn(msg)       end
+function HAS:Error(msg)      COREFW:Error(msg)      end
+function HAS:Dev(msg)        COREFW:Dev(msg)        end
 
 -- ============================================================================
 -- GAMEMODE SETTINGS
 -- ============================================================================
 
-GM.Name     = "Bear vs. Victims v2"
+GM.Name     = "Hide and Seek"
 GM.Author   = "HoloRu"
 GM.Email    = ""
 GM.Website  = ""
-GM.Help     = BearLang.gmhelp
+GM.Help     = HASLang.gmhelp
 
 -- Core flags
 GM.TeamBased            = true
 GM.AllowAutoTeam        = true
 GM.AllowSpectating      = true
 GM.SecondsBetweenTeamSwitches = 0
-GM.GameLength           = BearCFG.GameLength   -- minutes
-GM.RoundLimit           = BearCFG.RoundLimit
+GM.GameLength           = HASCFG.GameLength   -- minutes
+GM.RoundLimit           = HASCFG.RoundLimit
 GM.VotingDelay          = 5
 GM.ShowTeamName         = true
 
@@ -453,20 +453,20 @@ GM.MaximumDeathLength       = 0
 GM.MinimumDeathLength       = 0
 GM.AutomaticTeamBalance     = false
 GM.ForceJoinBalancedTeams   = false
-GM.RealisticFallDamage      = BearCFG.RealisticFallDamage
+GM.RealisticFallDamage      = HASCFG.RealisticFallDamage
 GM.AddFragsToTeamScore      = false
 
 GM.NoAutomaticSpawning      = true
 GM.RoundBased               = true
-GM.RoundLength              = BearCFG.RoundTime
+GM.RoundLength              = HASCFG.RoundTime
 GM.RoundPreStartTime        = 0
-GM.RoundPostLength          = BearCFG.RoundEndsTime
+GM.RoundPostLength          = HASCFG.RoundEndsTime
 -- NOTE: no RoundEndsWhenOneTeamAlive flag here. It used to be set to true but nothing
 -- ever read it, so flipping it did nothing. Round end is decided entirely by
 -- GM:CheckPlayerDeathRoundEnd in init.lua.
 
 GM.EnableFreezeCam          = false
-GM.DeathLingerTime          = BearCFG.FreezeCamTime
+GM.DeathLingerTime          = HASCFG.FreezeCamTime
 
 GM.SelectModel              = false
 GM.SelectColor              = false
@@ -478,7 +478,7 @@ GM.DeathNoticeTextColor     = color_white
 
 GM.ValidSpectatorModes    = {OBS_MODE_CHASE, OBS_MODE_IN_EYE, OBS_MODE_ROAMING}
 GM.ValidSpectatorEntities = {"player"}
-GM.CanOnlySpectateOwnTeam = BearCFG.SpectateOnlyOwnTeam
+GM.CanOnlySpectateOwnTeam = HASCFG.SpectateOnlyOwnTeam
 
 GM.Data                   = {}
 
@@ -486,9 +486,19 @@ GM.Data                   = {}
 -- TEAM DEFINITIONS
 -- ============================================================================
 
-TEAM_VICTIMS  = 1
-TEAM_BEAR     = 2
-TEAM_SPEC     = TEAM_SPECTATOR
+TEAM_HIDE = 1
+TEAM_SEEK = 2
+TEAM_SPEC = TEAM_SPECTATOR
+
+-- Kept pointing at the same two numbers on purpose, not left behind by the rename.
+--
+-- Addons on this server read the team globals by their HAS Hunt names: the ULX forceteam
+-- and spawn modules both do, and PointShop category files carry raw AllowedTeams numbers
+-- with "-- TEAM_BEAR" written beside them. None of those are in this repo, and the ones
+-- that are shared with the HAS Hunt server cannot be edited to suit this gamemode without
+-- breaking that one. Two aliases are cheaper than a fork of every addon.
+TEAM_VICTIMS = TEAM_HIDE
+TEAM_BEAR    = TEAM_SEEK
 
 function GM:CreateTeams()
 	if not self.TeamBased then return end
@@ -503,25 +513,25 @@ function GM:CreateTeams()
 		"info_player_pirate", "info_player_viking", "info_spawnpoint", "ins_spawnpoint",
 	}
 
-	local bearSpawns = table.Copy(spawnPoints)
-	table.Add(bearSpawns, {
+	local seekSpawns = table.Copy(spawnPoints)
+	table.Add(seekSpawns, {
 		"info_player_zombie", "info_player_undead", "info_zombiespawn",
 		"info_player_zombiemaster", "diprip_start_team_red", "info_player_red",
 	})
 
 	COREFW:Dbg("TEAMS", "CreateTeams() called")
 
-	team.SetUp(TEAM_VICTIMS,   BearLang.VictimsTeamName,  Color(52, 152, 219), true)
-	team.SetClass(TEAM_VICTIMS, {"Victims"})
-	team.SetSpawnPoint(TEAM_VICTIMS, spawnPoints)
+	team.SetUp(TEAM_HIDE, HASLang.HidersTeamName, Color(52, 152, 219), true)
+	team.SetClass(TEAM_HIDE, {"Hider"})
+	team.SetSpawnPoint(TEAM_HIDE, spawnPoints)
 
-	team.SetUp(TEAM_BEAR,      BearLang.BearTeamName, Color(231, 76, 60), false)
-	team.SetClass(TEAM_BEAR,   {"Bear"})
-	team.SetSpawnPoint(TEAM_BEAR, bearSpawns)
+	team.SetUp(TEAM_SEEK, HASLang.SeekersTeamName, Color(231, 76, 60), false)
+	team.SetClass(TEAM_SEEK, {"Seeker"})
+	team.SetSpawnPoint(TEAM_SEEK, seekSpawns)
 
 	team.SetUp(TEAM_SPECTATOR, "Spectators", Color(200, 200, 200), true)
 
-	COREFW:Dbg("TEAMS", "Teams created: VICTIMS=" .. TEAM_VICTIMS .. " BEAR=" .. TEAM_BEAR)
+	COREFW:Dbg("TEAMS", "Teams created: HIDE=" .. TEAM_HIDE .. " SEEK=" .. TEAM_SEEK)
 end
 
 -- ============================================================================
@@ -598,7 +608,7 @@ function GM:GetGameTimeLeft()
 end
 
 function GM:GetRoundLimit()
-	return BearCFG.RoundLimit or 4
+	return HASCFG.RoundLimit or 4
 end
 
 function GM:PlayerNoClip(pl, on)

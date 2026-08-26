@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Appearance menu section
+	HAS vs. Victims v2 - Appearance menu section
 
 	Registers the gamemode's client appearance settings (cl_config.lua) with whatever is
 	hosting an appearance menu. The pointshop addon hosts one; the contract is documented at
@@ -19,7 +19,7 @@ if not CLIENT then return end
 
 -- Frames the camera from the model's own render bounds rather than fixed numbers.
 --
--- The models come from BearCFG and are workshop ports of wildly different heights — a polar
+-- The models come from HASCFG and are workshop ports of wildly different heights — a polar
 -- bear and a Pokémon trainer are not the same size, and a camera placed for one shows the
 -- other's torso. Reading the bounds means switching team or swapping the config model reframes
 -- itself.
@@ -42,7 +42,7 @@ end
 -- A player model with the real aura on it, for either team.
 --
 -- DModelPanel:PreDrawModel fires immediately before the model itself draws, which is the
--- same moment in the frame as PrePlayerDraw. That is what lets this call Bear.DrawOutlineAura
+-- same moment in the frame as PrePlayerDraw. That is what lets this call HAS.DrawOutlineAura
 -- directly instead of reimplementing it — the preview runs the same code the world does, so
 -- it cannot drift from what it claims to show.
 local function BuildAuraPreview(parent, w, h)
@@ -83,16 +83,16 @@ local function BuildAuraPreview(parent, w, h)
 	-- toggles and the oscillation speed are the real ones.
 	local function AuraColour()
 		if root._team == "victim" then
-			return Bear.RevealColour(previewCol, RealTime(), 5)
+			return HAS.RevealColour(previewCol, RealTime(), 5)
 		end
-		return Bear.BearAuraColour(previewCol, RealTime())
+		return HAS.SeekerAuraColour(previewCol, RealTime())
 	end
 
 	local function SetTeam(id)
 		root._team = id
 		mdl:SetModel(id == "victim"
-			and (BearCFG.VictimModel or "models/player/kleiner.mdl")
-			or  (BearCFG.BearModel   or "models/player/kleiner.mdl"))
+			and (HASCFG.HiderModel or "models/player/kleiner.mdl")
+			or  (HASCFG.SeekerModel   or "models/player/kleiner.mdl"))
 		FrameModel(mdl)
 	end
 
@@ -100,7 +100,7 @@ local function BuildAuraPreview(parent, w, h)
 
 	mdl.PreDrawModel = function(s, ent)
 		if root._mode ~= "outline" then return end
-		Bear.DrawOutlineAura(ent, AuraColour())
+		HAS.DrawOutlineAura(ent, AuraColour())
 	end
 
 	-- The fill replaces the model rather than sitting behind it, so it is drawn instead of
@@ -108,7 +108,7 @@ local function BuildAuraPreview(parent, w, h)
 	-- through, and drawing through the panel edge would just look broken.
 	mdl.PostDrawModel = function(s, ent)
 		if root._mode ~= "fill" then return end
-		Bear.DrawSolidAura(ent, AuraColour(), false)
+		HAS.DrawSolidAura(ent, AuraColour(), false)
 	end
 
 	-- A row of buttons where exactly one is active. Used for both switches.
@@ -164,14 +164,14 @@ end
 -- Both banners at once, deliberately: they share BannerBG and differ only in their title
 -- colour, so the thing actually worth checking is whether they stay distinguishable from each
 -- other, which one at a time cannot show.
-local function BuildInfectionPreview(parent, w, h)
+local function BuildCatchPreview(parent, w, h)
 	local root = vgui.Create("DPanel", parent)
 	root:SetSize(w, h)
 	root:SetPos(0, 0)
 
 	local bannerH = 54
 	local bannerW = w - 40
-	local lmsY, swY = 20, 20 + bannerH + 14
+	local lastY = 20
 
 	local bg    = Color(0, 0, 0)
 	local title = Color(0, 0, 0)
@@ -191,22 +191,16 @@ local function BuildInfectionPreview(parent, w, h)
 		-- Drawn at full alpha. In world these fade out as the banner expires, but a preview
 		-- that spent most of its time half-transparent would be a poor place to judge a
 		-- colour against.
-		draw.RoundedBox(8, 20, lmsY, bannerW, bannerH, Into(bg, BearClientCFG.BannerBG, 217))
-		draw.SimpleText("LAST MAN STANDING", "BearHUD_Big", pw / 2, lmsY + 16,
-			Into(title, BearClientCFG.LMSTitle, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		draw.SimpleText("PlayerName", "BearHUD_Medium", pw / 2, lmsY + 38,
+		draw.RoundedBox(8, 20, lastY, bannerW, bannerH, Into(bg, HASClientCFG.BannerBG, 217))
+		draw.SimpleText("LAST HIDER", "BearHUD_Big", pw / 2, lastY + 16,
+			Into(title, HASClientCFG.LastHiderTitle, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText("PlayerName", "BearHUD_Medium", pw / 2, lastY + 38,
 			color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-
-		draw.RoundedBox(8, 20, swY, bannerW, bannerH, Into(bg, BearClientCFG.BannerBG, 217))
-		draw.SimpleText("SECOND WIND", "BearHUD_Big", pw / 2, swY + 16,
-			Into(title, BearClientCFG.SecondWindTitle, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		draw.SimpleText("The bears surge with rage!", "BearHUD_Medium", pw / 2, swY + 38,
-			Into(sub, BearClientCFG.SecondWindSubtitle, 255), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 
 		-- The adrenaline text pulses in world, so it pulses here.
 		local pulse = math.abs(math.sin(RealTime() * 2.5)) * 0.6 + 0.2
-		draw.SimpleText("ADRENALINE", "BearHUD_Small", pw / 2, swY + bannerH + 24,
-			Into(sub, BearClientCFG.AdrenalineText, math.floor(pulse * 200 + 55)),
+		draw.SimpleText("ADRENALINE", "BearHUD_Small", pw / 2, lastY + bannerH + 24,
+			Into(sub, HASClientCFG.AdrenalineText, math.floor(pulse * 200 + 55)),
 			TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
 
@@ -234,8 +228,8 @@ local function BuildInfectionPreview(parent, w, h)
 		if not root._flash or RealTime() > root._flash then return end
 
 		local left = root._flash - RealTime()
-		Into(fx, BearClientCFG.InfectionFlash,
-			math.floor(220 * (left / 1.2) * BearClientCFG.FlashIntensity))
+		Into(fx, HASClientCFG.CatchFlash,
+			math.floor(220 * (left / 1.2) * HASClientCFG.FlashIntensity))
 
 		surface.SetDrawColor(fx)
 		surface.DrawRect(0, 0, pw, ph)
@@ -252,7 +246,7 @@ end
 local function BuildSections()
 	local order, buckets = {}, {}
 
-	for _, s in ipairs(BearClientCFG.GetSettings()) do
+	for _, s in ipairs(HASClientCFG.GetSettings()) do
 		if not buckets[s.section] then
 			buckets[s.section] = {}
 			order[#order + 1] = s.section
@@ -261,13 +255,13 @@ local function BuildSections()
 		local key = s.key
 		local row = { label = s.label, type = s.type }
 
-		row.get = function() return BearClientCFG[key] end
+		row.get = function() return HASClientCFG[key] end
 
 		-- A colour row is get-only by contract: it returns the LIVE table and the host writes
 		-- channels into it in place, which is what makes the aura pick a change up on the next
 		-- frame. Sliders and toggles hold values rather than tables, so those need a setter.
 		if s.type ~= "color" then
-			row.set = function(v) BearClientCFG.Set(key, v) end
+			row.set = function(v) HASClientCFG.Set(key, v) end
 			row.min, row.max, row.decimals = s.min, s.max, s.decimals
 		end
 
@@ -282,15 +276,15 @@ local function BuildSections()
 	return out
 end
 
-hook.Add("PS_CollectAppearanceProviders", "BearHuntAppearance", function(add)
+hook.Add("PS_CollectAppearanceProviders", "HideAndSeekAppearance", function(add)
 	add({
-		name     = "Bear Hunt",
+		name     = "Hide and Seek",
 		sections = BuildSections(),
 		previews = {
 			{ label = "Aura",      build = BuildAuraPreview },
-			{ label = "Infection", build = BuildInfectionPreview },
+			{ label = "Caught",    build = BuildCatchPreview },
 		},
-		save     = function() BearClientCFG.Save() end,
-		reset    = function() BearClientCFG.ResetToDefaults() end,
+		save     = function() HASClientCFG.Save() end,
+		reset    = function() HASClientCFG.ResetToDefaults() end,
 	})
 end)

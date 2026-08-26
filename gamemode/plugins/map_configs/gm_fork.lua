@@ -4,9 +4,9 @@
 	Loaded automatically by sv_map_cleanup.lua on InitPostEntity when this map is running.
 
 	HOW TO USE:
-	  Return a table with ONLY the BearCFG keys you want to override.
+	  Return a table with ONLY the HASCFG keys you want to override.
 	  Any key not listed here falls back to sh_config.lua defaults.
-	  Recognised keys (all match BearCFG field names in sh_config.lua):
+	  Recognised keys (all match HASCFG field names in sh_config.lua):
 	    SuppressFallDamage
 	    SuppressTriggerHurt
 	    SuppressFireDamage

@@ -1,22 +1,22 @@
 --[[
-	Bear vs. Victims v2 - Client Stamina (display only)
+	HAS vs. Victims v2 - Client Stamina (display only)
 
 	The server now owns and enforces stamina (see sv_stamina.lua). This file just
 	receives the synced value and exposes it for the HUD bar (cl_hud.lua reads
 	ply.BurgerStamina / ply.BurgerMaxStamina). No movement enforcement happens here,
 	so a client that skips this code gains nothing — the server still blocks sprint.
 
-	Controlled by BearCFG.StaminaEnabled.
+	Controlled by HASCFG.StaminaEnabled.
 ]]
 
 if not CLIENT then return end
-if not BearCFG.StaminaEnabled then return end
+if not HASCFG.StaminaEnabled then return end
 
 -- Sensible defaults until the first server sync arrives.
 local ply = LocalPlayer()
 if IsValid(ply) then
-	ply.BurgerStamina    = ply.BurgerStamina or BearCFG.StaminaMax
-	ply.BurgerMaxStamina = ply.BurgerMaxStamina or BearCFG.StaminaMax
+	ply.BurgerStamina    = ply.BurgerStamina or HASCFG.StaminaMax
+	ply.BurgerMaxStamina = ply.BurgerMaxStamina or HASCFG.StaminaMax
 end
 
 -- Config / max for the HUD bar.

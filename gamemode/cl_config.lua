@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Client Appearance Settings
+	HAS vs. Victims v2 - Client Appearance Settings
 
 	Per-player display preferences. Affects only the client that set them, never gameplay
 	state, and never what anyone else sees.
@@ -10,9 +10,9 @@
 
 	READING THEM
 
-		BearClientCFG.OutlineColour      -- a Color, reused; do not keep a reference
-		BearClientCFG.OutlineThickness   -- number
-		BearClientCFG.FlashIntensity     -- number, 0 to 1
+		HASClientCFG.OutlineColour      -- a Color, reused; do not keep a reference
+		HASClientCFG.OutlineThickness   -- number
+		HASClientCFG.FlashIntensity     -- number, 0 to 1
 
 	Colours are read live from this table, never cached at file scope. They are mutated in
 	place when the player changes one, so a reference taken once stays valid and the change
@@ -33,7 +33,7 @@
 	be able to stop the gamemode loading.
 ]]
 
-BearClientCFG = BearClientCFG or {}
+HASClientCFG = HASClientCFG or {}
 
 local DATA_DIR  = "hideandseek"
 local DATA_PATH = "hideandseek/appearance.json"
@@ -50,12 +50,12 @@ local function Declare(entry)
 end
 
 local function Colour(key, section, label, r, g, b, a)
-	BearClientCFG[key] = Color(r, g, b, a or 255)
+	HASClientCFG[key] = Color(r, g, b, a or 255)
 	return Declare({ key = key, type = "color", section = section, label = label })
 end
 
 local function Number(key, section, label, default, min, max, decimals)
-	BearClientCFG[key] = default
+	HASClientCFG[key] = default
 	return Declare({
 		key = key, type = "slider", section = section, label = label,
 		min = min, max = max, decimals = decimals or 2,
@@ -63,7 +63,7 @@ local function Number(key, section, label, default, min, max, decimals)
 end
 
 local function Toggle(key, section, label, default)
-	BearClientCFG[key] = default
+	HASClientCFG[key] = default
 	return Declare({ key = key, type = "toggle", section = section, label = label })
 end
 
@@ -85,21 +85,23 @@ end
 -- in two presentations, so separate colours would only let them disagree about what a
 -- player is looking at.
 
--- Red is the shipped default for bears and the worst possible one for red-green colour
--- deficiency, as well as sinking into dark scenery. That is the whole reason this exists.
-Colour("BearColourA", "Aura", "Bear aura", 255, 30, 30)
-Colour("BearColourB", "Aura", "Bear aura, second colour", 255, 160, 30)
-Toggle("BearPulse",   "Aura", "Pulse the bear aura", false)
+-- The seeker outline is the only thing telling the two teams apart in this gamemode, so
+-- these are not decoration. Red is the shipped default and the worst possible one for
+-- red-green colour deficiency, as well as the first thing to sink into dark scenery. That
+-- is the whole reason this exists.
+Colour("SeekerColourA", "Aura", "Seeker outline", 255, 30, 30)
+Colour("SeekerColourB", "Aura", "Seeker outline, second colour", 255, 160, 30)
+Toggle("SeekerPulse",   "Aura", "Pulse the seeker outline", false)
 
 -- Two ends because the point of a cycle is that no single background can hide it. A player
 -- whose maps are mostly one hue needs to move the end that is losing.
-Colour("RevealColourA", "Aura", "Victim reveal", 20, 110, 255)
-Colour("RevealColourB", "Aura", "Victim reveal, second colour", 255, 25, 25)
-Toggle("RevealPulse",   "Aura", "Pulse the victim reveal", true)
+Colour("RevealColourA", "Aura", "Hider reveal", 20, 110, 255)
+Colour("RevealColourB", "Aura", "Hider reveal, second colour", 255, 25, 25)
+Toggle("RevealPulse",   "Aura", "Pulse the hider reveal", true)
 
 -- Shell thickness, ADDED to whatever the model is already scaled to, not multiplied.
--- Multiplying would tie the rim to the model's own size, so an alpha bear at 1.25 would get
--- a 25% thicker outline than a normal one.
+-- Multiplying would tie the rim to the model's own size, so a player scaled to 1.25 would
+-- get a 25% thicker outline than one at 1.0.
 --
 -- The ceiling is a gameplay limit, not cosmetic caution. The shell is real geometry that
 -- respects depth, so it cannot show through a wall - but a large enough shell stands far
@@ -115,25 +117,22 @@ Number("OutlineThickness", "Aura", "Outline thickness", 0.02, 0.005, 0.08, 3)
 Number("OutlineMaxRange", "Aura", "Outline draw distance", 2000, 500, 5000, 0)
 
 -- ============================================================================
--- INFECTION
+-- CAUGHT
 -- ============================================================================
 
-Colour("InfectionFlash",     "Infection", "Infection flash",        220, 40, 40)
-Colour("BannerBG",           "Infection", "Banner background",      10, 10, 18)
-Colour("LMSTitle",           "Infection", "Last Man Standing title", 255, 80, 80)
-Colour("LMSGlow",            "Infection", "Last Man Standing glow",  255, 200, 50)
-Colour("SecondWindTitle",    "Infection", "Second Wind title",       255, 140, 40)
-Colour("SecondWindSubtitle", "Infection", "Second Wind subtitle",    255, 200, 120)
-Colour("SecondWindGlow",     "Infection", "Second Wind glow",        255, 100, 20)
-Colour("AdrenalineText",     "Infection", "Adrenaline warning",      255, 60, 60)
+Colour("CatchFlash",      "Caught", "Catch flash",        220, 40, 40)
+Colour("BannerBG",        "Caught", "Banner background",  10, 10, 18)
+Colour("LastHiderTitle",  "Caught", "Last hider title",   255, 80, 80)
+Colour("LastHiderGlow",   "Caught", "Last hider glow",    255, 200, 50)
+Colour("AdrenalineText",  "Caught", "Last hider warning", 255, 60, 60)
 
--- Scales the three full-screen washes. At 0 they are off entirely.
+-- Scales the full-screen washes. At 0 they are off entirely.
 --
--- An accessibility control rather than a preference: a full-screen alpha wash that fires on
--- infection start, on Last Man Standing and on Second Wind is a photosensitivity concern,
--- and there was previously no way to turn it down. The banners stay readable at 0 - only
--- the washes behind them are scaled, so nothing is lost but the flash.
-Number("FlashIntensity", "Infection", "Screen flash intensity", 1, 0, 1, 2)
+-- An accessibility control rather than a preference: a full-screen alpha wash that fires
+-- when a seeker is picked and again when the last hider is called is a photosensitivity
+-- concern, and there was previously no way to turn it down. The banners stay readable at
+-- 0 - only the washes behind them are scaled, so nothing is lost but the flash.
+Number("FlashIntensity", "Caught", "Screen flash intensity", 1, 0, 1, 2)
 
 -- ============================================================================
 -- STORE
@@ -145,19 +144,19 @@ Number("FlashIntensity", "Infection", "Screen flash intensity", 1, 0, 1, 2)
 local DEFAULTS = {}
 
 for _, s in ipairs(SETTINGS) do
-	local v = BearClientCFG[s.key]
+	local v = HASClientCFG[s.key]
 	DEFAULTS[s.key] = (s.type == "color") and { v.r, v.g, v.b, v.a } or v
 end
 
 -- Everything a caller can set goes through here, so clamping cannot be bypassed by a
 -- malformed saved file or a provider row wired up wrong.
-function BearClientCFG.Set(key, value)
+function HASClientCFG.Set(key, value)
 	local s = BY_KEY[key]
 	if not s then return end
 
 	if s.type == "color" then
 		if not istable(value) then return end
-		local c = BearClientCFG[key]
+		local c = HASClientCFG[key]
 
 		-- In place. cl_init.lua holds references to these exact tables, so replacing one
 		-- would leave the aura painting the old colour with nothing to indicate why.
@@ -170,34 +169,34 @@ function BearClientCFG.Set(key, value)
 		-- JSON has no distinct boolean coming back through some encoders, so accept the
 		-- numeric form a round-trip can leave behind rather than silently ignoring it.
 		if value == true or value == 1 then
-			BearClientCFG[key] = true
+			HASClientCFG[key] = true
 		elseif value == false or value == 0 then
-			BearClientCFG[key] = false
+			HASClientCFG[key] = false
 		end
 
 	else
 		local n = tonumber(value)
-		if n then BearClientCFG[key] = math.Clamp(n, s.min, s.max) end
+		if n then HASClientCFG[key] = math.Clamp(n, s.min, s.max) end
 	end
 end
 
-function BearClientCFG.Get(key)
-	return BearClientCFG[key]
+function HASClientCFG.Get(key)
+	return HASClientCFG[key]
 end
 
 -- The declaration list, for the Appearance menu to build rows from.
-function BearClientCFG.GetSettings()
+function HASClientCFG.GetSettings()
 	return SETTINGS
 end
 
 local function Apply(tbl)
 	if not istable(tbl) then return end
 	for key, value in pairs(tbl) do
-		BearClientCFG.Set(key, value)
+		HASClientCFG.Set(key, value)
 	end
 end
 
-function BearClientCFG.ResetToDefaults()
+function HASClientCFG.ResetToDefaults()
 	Apply(DEFAULTS)
 end
 
@@ -207,7 +206,7 @@ local function CustomOnly()
 
 	for _, s in ipairs(SETTINGS) do
 		local d = DEFAULTS[s.key]
-		local v = BearClientCFG[s.key]
+		local v = HASClientCFG[s.key]
 
 		if s.type == "color" then
 			if v.r ~= d[1] or v.g ~= d[2] or v.b ~= d[3] or v.a ~= d[4] then
@@ -230,7 +229,7 @@ local function Snapshot()
 	return out
 end
 
-function BearClientCFG.Save()
+function HASClientCFG.Save()
 	if not file.IsDir(DATA_DIR, "DATA") then file.CreateDir(DATA_DIR) end
 
 	file.Write(DATA_PATH, util.TableToJSON({
@@ -239,8 +238,8 @@ function BearClientCFG.Save()
 	}, true))
 end
 
-function BearClientCFG.Load()
-	BearClientCFG.ResetToDefaults()
+function HASClientCFG.Load()
+	HASClientCFG.ResetToDefaults()
 
 	if not file.Exists(DATA_PATH, "DATA") then return end
 
@@ -259,4 +258,4 @@ function BearClientCFG.Load()
 	Apply(tbl.custom)
 end
 
-BearClientCFG.Load()
+HASClientCFG.Load()

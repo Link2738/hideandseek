@@ -9,12 +9,12 @@
 local CLASS = {}
 
 CLASS.DisplayName       = "Seekers"
-CLASS.WalkSpeed         = BearCFG.BearSpeed
-CLASS.CrouchedWalkSpeed = BearCFG.BearDuckSpeed
-CLASS.RunSpeed          = BearCFG.BearRunSpeed
-CLASS.DuckSpeed         = BearCFG.BearDuckSpeed
-CLASS.JumpPower         = BearCFG.JumpPower
-CLASS.PlayerModel       = BearCFG.BearModel
+CLASS.WalkSpeed         = HASCFG.SeekerWalkSpeed
+CLASS.CrouchedWalkSpeed = HASCFG.SeekerDuckSpeed
+CLASS.RunSpeed          = HASCFG.SeekerRunSpeed
+CLASS.DuckSpeed         = HASCFG.SeekerDuckSpeed
+CLASS.JumpPower         = HASCFG.JumpPower
+CLASS.PlayerModel       = HASCFG.SeekerModel
 CLASS.DrawViewModel     = true
 CLASS.CanUseFlashlight  = true
 CLASS.MaxHealth         = 100
@@ -28,43 +28,43 @@ CLASS.FullRotation      = false
 function CLASS:OnSpawn(pl)
 	if not IsValid(pl) then return end
 
-	pl:SetMaxHealth(BearCFG.InfectionConvertHP or 100)
-	pl:SetHealth(BearCFG.InfectionConvertHP or 100)
-	pl:SetRunSpeed(BearCFG.InfectionConvertSpeed or BearCFG.BearRunSpeed)
+	pl:SetMaxHealth(HASCFG.SeekerHP or 100)
+	pl:SetHealth(HASCFG.SeekerHP or 100)
+	pl:SetRunSpeed(HASCFG.SeekerSpeed or HASCFG.SeekerRunSpeed)
 	pl:SetCustomCollisionCheck(true)
 
 	-- Every seeker gets the same grace period before they can catch, the round's first
-	-- included. Bear Hunt gave the alpha none, because the alpha was a surprise and the
+	-- included. HAS Hunt gave the alpha none, because the alpha was a surprise and the
 	-- point was that it could take someone standing next to it; here the seeker is
 	-- announced, so a moment to get clear of whoever was beside you is what stops a catch
 	-- from being decided by where the crowd happened to be standing.
 	--
-	-- The Lock/UnLock dance around BearStuckTime is gone with the pre-round freeze. Nobody
+	-- The Lock/UnLock dance around HideTime is gone with the pre-round freeze. Nobody
 	-- is frozen at the top of a round any more, so there was no lock left to wait out.
-	pl.BearCanCatch = false
-	timer.Simple(BearCFG.InfectionConvertDelay or 3, function()
-		if IsValid(pl) then pl.BearCanCatch = true end
+	pl.CanCatch = false
+	timer.Simple(HASCFG.SeekerCatchDelay or 3, function()
+		if IsValid(pl) then pl.CanCatch = true end
 	end)
 end
 
 local CATCH_RANGE_SQR = 65 * 65
 
--- liveVictims is built once per tick by GM:Think and shared by every bear, so this
+-- liveHiders is built once per tick by GM:Think and shared by every bear, so this
 -- no longer allocates or rescans per bear. DistToSqr avoids a square root per check.
-function CLASS:Think(pl, liveVictims)
+function CLASS:Think(pl, liveHiders)
 	if not SERVER then return end
-	if not Bear.IsBearReleased then return end
+	if not HAS.IsSeekerLoose then return end
 	-- Removed: `if not GetGlobalFloat("RoundEndTime") then return end`. The value was
 	-- fetched per bear per tick, tested for nil, and never used — and GetGlobalFloat with
 	-- no default returns 0 rather than nil when unset, so the guard could never fire
 	-- anyway. This function reads no round timing at all.
-	if not pl.BearCanCatch then return end
+	if not pl.CanCatch then return end
 	if not pl:Alive() then return end
-	if not liveVictims then return end
+	if not liveHiders then return end
 
 	local myPos = pl:GetPos()
-	for i = 1, #liveVictims do
-		local vict = liveVictims[i]
+	for i = 1, #liveHiders do
+		local vict = liveHiders[i]
 		if IsValid(vict) and vict ~= pl and myPos:DistToSqr(vict:GetPos()) < CATCH_RANGE_SQR then
 			local d = DamageInfo()
 			d:SetAttacker(pl)
@@ -83,12 +83,12 @@ function CLASS:ShouldDrawLocalPlayer(pl)
 	return false
 end
 
-player_class.Register("Bear", CLASS)
+player_class.Register("Seeker", CLASS)
 
 -- No explosion/fall damage for seekers from non-player sources
-hook.Add("EntityTakeDamage", "BearNomiscDamage", function(ent, dmginfo)
+hook.Add("EntityTakeDamage", "SeekerNoMiscDamage", function(ent, dmginfo)
 	if not ent:IsPlayer() then return end
-	if ent:Team() ~= TEAM_BEAR then return end
+	if ent:Team() ~= TEAM_SEEK then return end
 	if dmginfo:IsExplosionDamage() then
 		local attacker  = dmginfo:GetAttacker()
 		local inflictor = dmginfo:GetInflictor()
@@ -99,5 +99,5 @@ hook.Add("EntityTakeDamage", "BearNomiscDamage", function(ent, dmginfo)
 		end
 		dmginfo:ScaleDamage(0)
 	end
-	-- Fall damage for bears is handled globally by sv_map_cleanup.lua (SuppressFallDamage toggle)
+	-- Fall damage for seekers is handled globally by sv_map_cleanup.lua (SuppressFallDamage toggle)
 end)

@@ -1,5 +1,5 @@
 --[[
-	Bear vs. Victims v2 - Custom Team Selection Panel
+	HAS vs. Victims v2 - Custom Team Selection Panel
 	Clean modern look using DFrame + DButton.
 	------------------------------------------------------
 ]]
@@ -83,7 +83,7 @@ local function BuildTeamPanel()
 	end
 
 	-- Victims
-	TeamButton(TeamPanel, BearLang.VictimsTeamName, TEAM_VICTIMS, Color(30, 80, 130, 255), 62)
+	TeamButton(TeamPanel, HASLang.HidersTeamName, TEAM_HIDE, Color(30, 80, 130, 255), 62)
 
 	-- Spectators
 	TeamButton(TeamPanel, "Spectators", TEAM_SPECTATOR, Color(60, 60, 60, 255), 120)
@@ -133,7 +133,7 @@ function GM:ShowTeam()
 	local ply = LocalPlayer()
 	if IsValid(ply) then
 		-- Prevent bears from switching teams
-		if ply:Team() == TEAM_BEAR then
+		if ply:Team() == TEAM_SEEK then
 			chat.AddText(Color(255, 100, 100), "[Team] ", Color(255, 255, 255), "Bears cannot switch teams!")
 			return
 		end
