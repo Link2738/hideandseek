@@ -1033,35 +1033,28 @@ net.Receive("HAS_Caught", function()
 end)
 
 -- Last hider announcement
-local IamLastHider = false
-local HeartbeatNext = 0
 
 net.Receive("HAS_LastHider", function()
-	local lms = net.ReadEntity()
-	if IsValid(lms) then
-		LastHiderName = lms:Nick()
-		LastHiderShowTime = CurTime() + 5
-		LastHiderFlashAlpha = 255
-		surface.PlaySound("buttons/button17.wav")
+	local last = net.ReadEntity()
+	if not IsValid(last) then return end
 
-		if lms == LocalPlayer() then
-			IamLastHider = true
-			HeartbeatNext = CurTime() + 1
-			surface.PlaySound("ambient/alarms/klaxon1.wav")
-		else
-			IamLastHider = false
-		end
+	LastHiderName = last:Nick()
+	LastHiderShowTime = CurTime() + 5
+	LastHiderFlashAlpha = 255
+	surface.PlaySound("buttons/button17.wav")
+
+	-- Chat line as well as the banner. The banner is five seconds and gone; the chat line
+	-- is still there for anyone who was looking somewhere else, and it is where players
+	-- already look to find out what happened.
+	chat.AddText(
+		Color(155, 155, 255), "[HAS] ",
+		team.GetColor(TEAM_HIDE), last:Nick(),
+		color_white, " " .. (HASLang.lastHider or "is the last hider.")
+	)
+
+	if last == LocalPlayer() then
+		surface.PlaySound("ambient/alarms/klaxon1.wav")
 	end
-end)
-
--- Reset on round end
-hook.Add("OnRoundEnd", "ResetLastHiderClient", function()
-	IamLastHider = false
-end)
-
--- Clear on being caught (stop the heartbeat immediately)
-hook.Add("PostPlayerDeath", "ClearLastHiderOnDeath", function()
-	IamLastHider = false
 end)
 
 -- Scratch colours for the effects below. Reused rather than rebuilt, because these run every
@@ -1122,21 +1115,8 @@ hook.Add("HUDPaint", "InfectionScreenEffects", function()
 		end
 	end
 
-	-- Last hider: heartbeat and a warning line.
-	--
-	-- These stay even though the buff package they used to announce is gone. They were never
-	-- telling the player about the HP and the speed boost; they were telling them everyone
-	-- else is now looking for exactly one person, and that is more true now, not less --
-	-- they are also trailing a visible line behind them.
-	if IamLastHider and LocalPlayer():Alive() and LocalPlayer():Team() == TEAM_HIDE then
-		if CurTime() >= HeartbeatNext then
-			surface.PlaySound("player/heartbeat1.wav")
-			HeartbeatNext = CurTime() + 1.2
-		end
-
-		local pulse = math.abs(math.sin(CurTime() * 2.5)) * 0.6 + 0.2
-		local adAlpha = math.floor(pulse * 200 + 55)
-		draw.SimpleText("YOU ARE THE LAST ONE", "BearHUD_Small", sw / 2, 70,
-			FxColour(fxTitle, HASClientCFG.AdrenalineText, adAlpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-	end
+	-- The looping heartbeat and the pulsing "YOU ARE THE LAST ONE" used to sit here. Both
+	-- ran for as long as you stayed alive, which is the problem with them: a banner and a
+	-- chat line tell you once, and a loop keeps telling you while you are trying to
+	-- concentrate on not being found.
 end)

@@ -124,7 +124,6 @@ Colour("CatchFlash",      "Caught", "Catch flash",        220, 40, 40)
 Colour("BannerBG",        "Caught", "Banner background",  10, 10, 18)
 Colour("LastHiderTitle",  "Caught", "Last hider title",   255, 80, 80)
 Colour("LastHiderGlow",   "Caught", "Last hider glow",    255, 200, 50)
-Colour("AdrenalineText",  "Caught", "Last hider warning", 255, 60, 60)
 
 -- Scales the full-screen washes. At 0 they are off entirely.
 --
@@ -178,6 +177,22 @@ function HASClientCFG.Set(key, value)
 		local n = tonumber(value)
 		if n then HASClientCFG[key] = math.Clamp(n, s.min, s.max) end
 	end
+end
+
+-- Push the chosen hider colour to the server.
+--
+-- The one setting the server needs to know about. Everything else in here only changes what
+-- this client draws, but the last hider's trail is a server-side entity -- one colour for
+-- everybody -- so it can only wear a colour somebody has told the server about. This is the
+-- player saying what THEIR trail should look like, not what they want other people's to be.
+function HASClientCFG.PushHiderColour()
+	local c = HASClientCFG.RevealColourA
+	if not c then return end
+	net.Start("HAS_HiderColour")
+		net.WriteUInt(c.r, 8)
+		net.WriteUInt(c.g, 8)
+		net.WriteUInt(c.b, 8)
+	net.SendToServer()
 end
 
 function HASClientCFG.Get(key)
@@ -236,6 +251,9 @@ function HASClientCFG.Save()
 		defaults = Snapshot(),
 		custom   = CustomOnly(),
 	}, true))
+
+	-- The trail colour lives server-side, so a save has to tell it.
+	HASClientCFG.PushHiderColour()
 end
 
 function HASClientCFG.Load()
@@ -259,3 +277,9 @@ function HASClientCFG.Load()
 end
 
 HASClientCFG.Load()
+
+-- Once on join, so a player who has never opened the appearance menu still has their colour
+-- on the server rather than falling back to the shipped default.
+hook.Add("InitPostEntity", "HAS_PushHiderColour", function()
+	timer.Simple(3, HASClientCFG.PushHiderColour)
+end)

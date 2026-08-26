@@ -370,13 +370,38 @@ function GM:CheckLastHider(excludePlayer)
 	LastHiderCalled = true
 	COREFW:Dbg("ROUND", "Last hider: " .. last:Nick())
 
+	-- Full stamina. Taken from the reference gamemode, and it is what keeps the trail from
+	-- being purely a punishment: the last hider is about to be chased by everybody, so a
+	-- full sprint is the difference between a chance and a formality.
+	last.BurgerStamina = HASCFG.StaminaMax or 100
+
+	-- One broadcast. The client draws the banner from it and prints the chat line, so the
+	-- wording lives in the language file with everything else players read rather than
+	-- being assembled server-side.
 	net.Start("HAS_LastHider")
 		net.WriteEntity(last)
 	net.Broadcast()
 
-	PrintMessage(HUD_PRINTTALK, last:Nick() .. " is the last hider.")
 	HAS.GiveHiderTrail(last)
 end
+
+-- The last hider's own chosen hider colour, sent up from their client.
+--
+-- The trail is a server-side entity, so it is one colour for everybody -- it cannot be the
+-- viewer's preference the way the outline is. What it CAN be is the hider's own, which is
+-- what the reference gamemode does with has_hidercolor, and it is the better reading
+-- anyway: the trail is that player's mark, so it should look like the colour they picked.
+util.AddNetworkString("HAS_HiderColour")
+
+net.Receive("HAS_HiderColour", function(_, ply)
+	if not IsValid(ply) then return end
+	local r, g, b = net.ReadUInt(8), net.ReadUInt(8), net.ReadUInt(8)
+	ply._HiderColour = Color(r, g, b)
+
+	-- Applies immediately if they are already trailing, so changing it in the appearance
+	-- menu mid-round is visible rather than waiting for the next time they are last.
+	if IsValid(ply.HiderTrail) then HAS.GiveHiderTrail(ply) end
+end)
 
 -- The last hider's trail.
 --
@@ -387,7 +412,8 @@ function HAS.GiveHiderTrail(ply)
 	if not IsValid(ply) then return end
 
 	HAS.KillHiderTrail(ply)
-	ply.HiderTrail = util.SpriteTrail(ply, 0, HASCFG.LastHiderTrailColour,
+	ply.HiderTrail = util.SpriteTrail(ply, 0,
+		ply._HiderColour or HASCFG.LastHiderTrailColour,
 		true, 8, 0, 1.75, 0.01, "trails/laser.vmt")
 end
 

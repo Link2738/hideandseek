@@ -199,11 +199,6 @@ local function BuildCatchPreview(parent, w, h)
 		draw.SimpleText("PlayerName", "BearHUD_Medium", pw / 2, lastY + 38,
 			color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 
-		-- The adrenaline text pulses in world, so it pulses here.
-		local pulse = math.abs(math.sin(RealTime() * 2.5)) * 0.6 + 0.2
-		draw.SimpleText("YOU ARE THE LAST ONE", "BearHUD_Small", pw / 2, lastY + bannerH + 24,
-			Into(sub, HASClientCFG.AdrenalineText, math.floor(pulse * 200 + 55)),
-			TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
 
 	-- Fires on click rather than continuously. An unprompted full-screen pulse in a settings

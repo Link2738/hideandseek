@@ -21,6 +21,7 @@ HASLang.DrawRnd          = "Draw, everyone loses!"
 HASLang.plyIsNowSpec     = " is now Spectating."
 HASLang.plyIsNowTeam     = " is now "
 
+HASLang.lastHider         = "is the last hider."
 HASLang.HidersTeamName   = "Hiders"
 HASLang.SeekersTeamName  = "Seekers"
 
