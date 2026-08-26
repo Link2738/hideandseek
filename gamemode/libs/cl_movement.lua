@@ -78,19 +78,39 @@ local function Open()
 	end
 
 	local M = T.Metrics
-	local rowH = 62
+
+	-- Row geometry, written down rather than left to chance. Every piece has its own band
+	-- and they do not touch:
+	--
+	--   0..22    label on the left, live value on the right
+	--   22..46   the slider bar
+	--   46..66   help text
+	--
+	-- The slider is positioned absolutely instead of docked, and its own label is emptied,
+	-- because DNumSlider lays out a label, a bar and a number box by itself and will happily
+	-- overlap all three in a row this short. Emptying the label removes it from that
+	-- calculation entirely and leaves the bar the full width.
+	local ROW_H     = 66
+	local LABEL_Y   = 12
+	local SLIDER_Y  = 24
+	local SLIDER_H  = 22
+	local HELP_Y    = 56
 
 	local f = UI.Frame({
 		title = "Movement",
-		w     = 440,
-		h     = M.HeaderH + #FIELDS * rowH + 86,
+		w     = 460,
+		-- header + status strip + body margins + rows + footer, with a little slack.
+		-- Counted rather than eyeballed: the rows dock TOP and the footer docks BOTTOM out
+		-- of what is left, so a frame that is short by twenty pixels does not scroll, it
+		-- puts the footer through the last row.
+		h     = M.HeaderH + 26 + 20 + #FIELDS * (ROW_H + M.Gap) + 10 + 56 + 10,
 	})
 	panel = f
 
-	-- Status strip under the header, saying whether this client can actually change
-	-- anything. A non-owner can open this and read the values -- the server's jump power is
-	-- not a secret, and an admin working out why a map feels wrong should not need owner to
-	-- look -- so the panel has to say plainly why the sliders do not move.
+	-- Status strip under the header, saying whether this client can change anything. A
+	-- non-owner can open this and read the values -- the server's jump power is not a
+	-- secret, and an admin working out why a map feels wrong should not need owner to look
+	-- -- so the panel has to say plainly why the sliders will not move.
 	local strip = vgui.Create("DPanel", f)
 	strip:Dock(TOP)
 	strip:SetTall(26)
@@ -109,25 +129,36 @@ local function Open()
 	for i, fld in ipairs(FIELDS) do
 		local row = vgui.Create("DPanel", body)
 		row:Dock(TOP)
-		row:SetTall(rowH)
+		row:SetTall(ROW_H)
 		row:DockMargin(M.Margin, i == 1 and M.Margin or 0, M.Margin, M.Gap)
-		row.Paint = function(_, w, h)
-			T.PaintRow(row, w, h, i, false)
-			draw.SimpleText(fld.help, "PS_Default", M.Margin, h - 14,
-				T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-		end
 
 		local sl = vgui.Create("DNumSlider", row)
-		sl:Dock(TOP)
-		sl:DockMargin(M.Margin, 4, M.Margin, 0)
-		sl:SetTall(28)
-		sl:SetText(fld.label)
+		sl:SetText("")
 		sl:SetMin(fld.min)
 		sl:SetMax(fld.max)
 		sl:SetDecimals(0)
 		sl:SetEnabled(owner)
-		sl.Label:SetFont("PS_Default")
-		sl.Label:SetTextColor(owner and T.Text or T.TextDim)
+
+		-- Absolute, and re-applied on layout so a resize cannot strand it.
+		sl.PerformLayout = function(s)
+			s:SetPos(M.Margin, SLIDER_Y)
+			s:SetSize(row:GetWide() - M.Margin * 2, SLIDER_H)
+		end
+
+		row.Paint = function(_, w, h)
+			T.PaintRow(row, w, h, i, false)
+
+			draw.SimpleText(fld.label, "PS_DefaultBold", M.Margin, LABEL_Y,
+				owner and T.Text or T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+
+			-- The value on the right, so the number is readable without squinting at the
+			-- slider's own box, which is small and sits under the thumb.
+			draw.SimpleText(math.Round(sl:GetValue()), "PS_DefaultBold", w - M.Margin, LABEL_Y,
+				T.Accent, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+
+			draw.SimpleText(fld.help, "PS_Default", M.Margin, HELP_Y,
+				T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
 
 		-- Debounced. A slider dragged across its range fires per frame, and every one of
 		-- those writes the file and re-applies to every player on the server.
@@ -150,14 +181,22 @@ local function Open()
 		end
 	end
 
-	local note = vgui.Create("DLabel", body)
+	-- Created after the rows so it takes what is left rather than competing with them:
+	-- docking resolves in creation order, so the TOP rows claim their space first and this
+	-- gets the bottom of the remainder.
+	--
+	-- Two drawn lines rather than a wrapped DLabel. DLabel wrap has to guess a height, and
+	-- a guess that comes up short clips the second line silently.
+	local note = vgui.Create("DPanel", body)
 	note:Dock(BOTTOM)
 	note:DockMargin(M.Margin, M.Gap, M.Margin, M.Margin)
-	note:SetTall(30)
-	note:SetWrap(true)
-	note:SetFont("PS_Default")
-	note:SetTextColor(T.TextDim)
-	note:SetText("Changes apply to everyone immediately and survive a restart. Walk and run speeds are per-team and live in sh_config.lua.")
+	note:SetTall(38)
+	note.Paint = function(_, w, h)
+		draw.SimpleText("Changes apply to everyone immediately and survive a restart.",
+			"PS_Default", 0, 10, T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		draw.SimpleText("Walk and run speeds are per-team and live in sh_config.lua.",
+			"PS_Default", 0, 26, T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+	end
 
 	f:Refresh()
 end
