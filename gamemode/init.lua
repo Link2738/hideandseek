@@ -391,6 +391,7 @@ end
 function GM:OnRoundEnd(num)
 	HAS.IsSeekerLoose = false  -- explicit false, not nil (prevents nil-comparison edge cases)
 	timer.Remove("HAS_Unblind")
+	timer.Remove("HAS_AFKCheck")
 	-- Zero rather than left at the last round's value, so nothing between rounds reads a
 	-- stale deadline and decides the seeker is blind during the intermission.
 	SetGlobalFloat("BlindEndTime", 0)
@@ -401,6 +402,9 @@ function GM:OnRoundEnd(num)
 	HAS.ForcePlayerCollision = nil
 
 	for _, p in ipairs(player.GetAll()) do
+		-- Cleared here so ChooseSeeker's `or CurTime()` cannot carry a survival clock over
+		-- from last round and pay somebody for time they spent in a round that already ended.
+		p._HiddenSince = nil
 		p:ApplyCollisionRules()
 	end
 	hook.Call("OnRoundEnd", nil, num)

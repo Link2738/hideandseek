@@ -538,7 +538,7 @@ GM.RoundPostLength          = HASCFG.RoundEndsTime
 -- ever read it, so flipping it did nothing. Round end is decided entirely by
 -- GM:CheckPlayerDeathRoundEnd in init.lua.
 
-GM.EnableFreezeCam          = false
+GM.EnableFreezeCam          = HASCFG.FreezeCam
 GM.DeathLingerTime          = HASCFG.FreezeCamTime
 
 GM.SelectModel              = false

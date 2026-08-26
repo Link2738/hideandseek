@@ -113,21 +113,81 @@ function ChooseSeeker()
 		end
 		PrintMessage(HUD_PRINTTALK, "The seeker can see. Good luck.")
 
+		StartAFKWatch(seeker)
+
 		hook.Call("HASSeekerReleased")
 		BroadcastLua("hook.Call('HASSeekerReleased')")
 	end)
 
-	-- Mark the start of the hunt for survivor reward tracking
+	-- Mark the start of the hunt for survivor reward tracking.
+	--
+	-- `or CurTime()` rather than a plain assignment, because ChooseSeeker can now run a
+	-- second time mid-round when the first seeker goes AFK. Overwriting here would restart
+	-- every hider's survival clock and quietly bill them for the time they had already
+	-- banked, for something somebody else did. Round boundaries clear the field (see
+	-- OnRoundEnd), so this only ever preserves within a round.
 	RoundLiveTime = CurTime()
 	for _, v in ipairs(team.GetPlayers(TEAM_HIDE)) do
 		if IsValid(v) and v:Alive() then
-			v._HiddenSince = CurTime()
+			v._HiddenSince = v._HiddenSince or CurTime()
 		end
 	end
 
 	-- Handles the two-player case, where picking the seeker leaves exactly one hider.
 	timer.Simple(0.5, function()
 		if GAMEMODE then GAMEMODE:CheckLastHider() end
+	end)
+end
+
+-- Watch the round's first seeker for not moving.
+--
+-- The config value and both translated strings for this survived the merge that folded the
+-- Fretta base into the gamemode; the code that read them did not. It sat as a knob claiming
+-- a 40-second AFK timeout and two strings describing a kick that never happened, which is
+-- worse than not having the feature -- anyone reading sh_config.lua would reasonably assume
+-- it worked.
+--
+-- Only the round's first seeker is watched. Anyone caught later has been playing by
+-- definition, and their idle time is not what stalls a round.
+--
+-- Position is sampled when the blind lifts rather than at round start, because until then
+-- the seeker is deliberately unable to move and would fail any movement test.
+--
+-- ONE JUDGEMENT CALL, flag it if you disagree: an AFK seeker is replaced, not just removed.
+-- Sending them to spectators alone would leave nobody seeking and hand the hiders a free
+-- win on the clock -- the exact outcome the feature exists to prevent. So a fresh seeker is
+-- drawn from the hiders and the round carries on.
+local AFK_MOVE_TOLERANCE = 64  -- units; a seeker who has moved less than this has not played
+
+function StartAFKWatch(seeker)
+	timer.Remove("HAS_AFKCheck")
+	if not IsValid(seeker) then return end
+
+	local timeout = HASCFG.SeekerAFKtime or 0
+	if timeout <= 0 then return end
+
+	local startPos = seeker:GetPos()
+
+	timer.Create("HAS_AFKCheck", timeout, 1, function()
+		if not (GAMEMODE and GAMEMODE:InRound()) then return end
+		if not IsValid(seeker) or seeker:Team() ~= TEAM_SEEK then return end
+
+		-- Caught somebody, so plainly present, whatever the distance says.
+		if team.NumPlayers(TEAM_SEEK) > 1 then return end
+		if seeker:GetPos():Distance(startPos) > AFK_MOVE_TOLERANCE then return end
+
+		COREFW:Dbg("ROUND", "Seeker AFK: " .. seeker:Nick())
+		PrintMessage(HUD_PRINTTALK, seeker:Nick() .. " " .. (HASLang.seekerAFK or "was AFK."))
+		seeker:SetTeam(TEAM_SPECTATOR)
+		GAMEMODE:PlayerSpawnAsSpectator(seeker)
+
+		-- Draw a replacement so the round is still a game. ChooseSeeker re-blinds, which is
+		-- right: the new seeker has been hiding and knows where people are.
+		if team.NumPlayers(TEAM_HIDE) > 1 then
+			ChooseSeeker()
+		else
+			GAMEMODE:CheckPlayerDeathRoundEnd()
+		end
 	end)
 end
 

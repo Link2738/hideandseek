@@ -13,7 +13,9 @@ HASCFG.ServerDefaultLang = "english"
 
 -- Round timings
 HASCFG.HideTime    = 20       -- seconds before HAS unfreezes
-HASCFG.SeekerAFKtime      = 40       -- AFK timeout
+-- An AFK seeker is a dead round: nobody hides from someone who is not looking, and the
+-- clock runs out every time. Checked once, this many seconds after the blind lifts.
+HASCFG.SeekerAFKtime      = 40
 HASCFG.RoundTime        = 60*4+30  -- round length (seconds)
 HASCFG.RoundEndsTime    = 5        -- seconds to show win text
 HASCFG.RoundLimit       = 8        -- rounds before mapvote
@@ -38,7 +40,13 @@ HASCFG.Gravity                   = 525    -- sv_gravity (default 600); lower = s
 
 -- Physics
 HASCFG.RealisticFallDamage = false
-HASCFG.FreezeCam        = true
+-- Freeze cam on being caught: the camera locks onto whoever got you.
+--
+-- This said true while shared.lua hardcoded GM.EnableFreezeCam = false, so the config had
+-- been claiming a feature was on that has been off the whole time. Now wired to this flag
+-- for real, and defaulted to false so the behaviour is what it has actually been -- flip it
+-- to true if you want it. FreezeCamTime was always live; it feeds DeathLingerTime.
+HASCFG.FreezeCam        = false
 HASCFG.FreezeCamTime    = 5
 -- Player-vs-player physical interaction. Both default OFF.
 --
@@ -58,7 +66,6 @@ HASCFG.FreezeCamTime    = 5
 HASCFG.PlayerCollision = false
 HASCFG.PlayerPushApart = false
 HASCFG.SpectateOnlyOwnTeam = true
-HASCFG.DisableSplashScreen = false
 
 -- Player speeds. Kept per team on purpose: appearance is shared between the two, but a
 -- seeker moving differently from a hider is the point.
@@ -74,10 +81,6 @@ HASCFG.SeekerDuckSpeed  = 0.2
 HASCFG.Taunts     = true
 HASCFG.TauntsDir  = "bear/taunts"
 
--- HUD images (set false if you don't have custom materials)
-HASCFG.HudImages     = true
-HASCFG.EndRoundMusic = false
-
 -- Stamina system (integrated BurgerStamina)
 HASCFG.StaminaEnabled   = true       -- false to disable sprint stamina entirely
 HASCFG.StaminaMax       = 100        -- max stamina pool
@@ -89,7 +92,6 @@ HASCFG.StaminaRegenDelay = 1.25      -- seconds after sprinting before regen sta
 HASCFG.TauntPoints      = true
 HASCFG.ShortTauntPoints  = 5
 HASCFG.LongTauntPoints   = 10
-HASCFG.PSkey             = KEY_F8
 
 -- Round shape
 HASCFG.HideTime          = 20      -- seconds the seeker is blind while everyone hides
