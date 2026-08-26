@@ -47,6 +47,12 @@ COREFW:Dbg("INIT", "cl_init.lua: cl_scoreboard.lua loaded")
 include("cl_teamselect.lua")
 COREFW:Dbg("INIT", "cl_init.lua: cl_teamselect.lua loaded")
 
+-- Included by name rather than left to the libs/ sweep below. That sweep uses file.Find
+-- against a path that resolves differently on a connected client than on the server, and a
+-- panel that silently does not exist is not worth leaving to it.
+include("libs/cl_movement.lua")
+COREFW:Dbg("INIT", "cl_init.lua: cl_movement.lua loaded")
+
 -- Load client lib files (cl_*.lua)
 -- Folder derived, not written down — see the note in init.lua.
 local FOLDER = string.Replace(GM.Folder or "hideandseek", "gamemodes/", "")

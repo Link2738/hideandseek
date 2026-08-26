@@ -74,6 +74,7 @@ include("sv_spectator.lua")    -- spectator system + BearSpectatorFix hook
 include("sv_deathnotice.lua")  -- GM:PlayerDeath net death notices
 include("sv_weapons.lua")      -- weapon pickup rules + whitelist
 include("sv_movement.lua")     -- owner-tunable jump / step / air / gravity
+AddCSLuaFile("libs/cl_movement.lua")  -- its panel; explicit, see the note in cl_init.lua
 include("sv_commands.lua")     -- ULX admin commands
 
 COREFW:Dbg("INIT", "init.lua loaded, setting up network strings")

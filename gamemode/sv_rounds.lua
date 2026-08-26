@@ -268,6 +268,56 @@ function PLAYER:Caught(seeker)
 	GAMEMODE:CheckPlayerDeathRoundEnd()
 end
 
+-- The tag.
+--
+-- A hook rather than the hands SWEP's PrimaryAttack, which is where this started. PointShop
+-- re-gives equipped SWEPs a second after spawn and Give switches the active weapon, so a
+-- player with any shop weapon equipped was never holding the one with the tag in it. Making
+-- it a rule of the gamemode instead means it works whatever is in your hands, which is also
+-- the honest description: seekers catch people, weapons do not.
+--
+-- KeyPress fires once per press, so this cannot auto-repeat by holding the button.
+local nextTag = {}
+
+hook.Add("KeyPress", "HAS_Tag", function(ply, key)
+	if key ~= IN_ATTACK then return end
+	if not IsValid(ply) or not ply:Alive() then return end
+	if not GAMEMODE:InRound() then return end
+	if ply:Team() ~= TEAM_SEEK then return end
+
+	-- A blind seeker swinging cannot see who is in front of them. Letting it land would make
+	-- the hiding window a lottery for whoever walked past.
+	if HAS.SeekerBlind() then return end
+
+	-- The grace period a freshly-caught seeker serves before catching in turn.
+	if not ply.CanCatch then return end
+
+	-- Own cooldown, since this no longer rides on a weapon's fire rate.
+	local id = ply:EntIndex()
+	if nextTag[id] and CurTime() < nextTag[id] then return end
+	nextTag[id] = CurTime() + 0.25
+
+	ply:ViewPunch(Angle(-1, 0, 0))
+
+	local tr = ply:GetEyeTrace()
+	local ent = tr.Entity
+	if not IsValid(ent) or not ent:IsPlayer() then return end
+	if ent:Team() ~= TEAM_HIDE then return end
+	if not ent:Alive() then return end
+
+	-- Squared against squared: the trace reports a hit well beyond arm's reach, so the
+	-- distance is what actually bounds the tag rather than the trace.
+	local range = HASCFG.ClickRange or 100
+	if tr.StartPos:DistToSqr(tr.HitPos) > range * range then return end
+
+	ent:ViewPunch(Angle(8, math.random(-16, 16), 0))
+	ent:Caught(ply)
+end)
+
+hook.Add("PlayerDisconnected", "HAS_TagCleanup", function(ply)
+	nextTag[ply:EntIndex()] = nil
+end)
+
 -- Is there exactly one hider left, and if so, mark them.
 --
 -- excludePlayer: the player currently being caught, who is still on TEAM_HIDE at the moment

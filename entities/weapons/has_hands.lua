@@ -58,44 +58,14 @@ function SWEP:Deploy()
 	return true
 end
 
-function SWEP:PrimaryAttack()
-	self:SetNextPrimaryFire(CurTime() + 0.25)
-	self:SetNextSecondaryFire(CurTime() + 0.25)
-
-	local owner = self:GetOwner()
-	if not IsValid(owner) then return end
-
-	-- Predicted on the client for the swing feel; the tag itself is server-only.
-	owner:ViewPunch(Angle(-1, 0, 0))
-	if CLIENT then return end
-
-	if not GAMEMODE:InRound() then return end
-	if owner:Team() ~= TEAM_SEEK then return end
-
-	-- A blind seeker swinging is a blind seeker swinging. They cannot see who is in front
-	-- of them, so letting the swing land would make the hiding window a lottery for anyone
-	-- who happened to walk past.
-	if HAS.SeekerBlind() then return end
-
-	-- The grace period a freshly-caught seeker serves before they can catch in turn.
-	if not owner.CanCatch then return end
-
-	local tr = owner:GetEyeTrace()
-	local ent = tr.Entity
-	if not IsValid(ent) or not ent:IsPlayer() then return end
-	if ent:Team() ~= TEAM_HIDE then return end
-
-	-- Squared, against the squared range: the trace can report a hit well beyond arm's
-	-- reach, so the distance is what actually bounds the tag rather than the trace.
-	local range = HASCFG.ClickRange or 100
-	if tr.StartPos:DistToSqr(tr.HitPos) > range * range then return end
-
-	ent:ViewPunch(Angle(8, math.random(-16, 16), 0))
-	ent:Caught(owner)
-end
-
-SWEP.SecondaryAttack = SWEP.PrimaryAttack
-
+-- No PrimaryAttack. The tag used to live here and could not stay: PointShop re-gives a
+-- player's equipped SWEPs one second after spawn, deliberately after the gamemode loadout,
+-- and Give switches the active weapon. Anyone with ps_empty_hands or any other shop SWEP
+-- equipped was holding that instead of this, so their clicks reached nothing.
+--
+-- Tagging is a rule of the gamemode, not a property of one weapon, so it moved to a
+-- server-side hook (sv_rounds.lua) that fires on attack regardless of what is held.
+--
 -- No reload, no ammo, nothing to drop.
 function SWEP:Reload() end
 function SWEP:ShouldDropOnDie() return false end
