@@ -791,8 +791,27 @@ local function CollectAuraGroups()
 
 		if not (inTimed or inSeekers) then continue end
 
-		-- Tested once per player, reused across every group they appear in.
-		local visible = not IsOccluded(viewPos, eyePos, p)
+		-- Occlusion is tested ONLY when the answer can change something.
+		--
+		-- The split exists to choose between the two presentations: outline for players in
+		-- line of sight, solid fill for occluded ones a group grants wallhack on. A group
+		-- with wallhack off never draws its occluded half at all, so for those players the
+		-- trace has exactly one possible effect -- moving someone out of the one list that
+		-- renders and marking them with nothing.
+		--
+		-- That is not hypothetical, it is what was happening. Blocked() fires a single ray
+		-- at the target's EyePos, so a seeker whose head is behind a doorframe while their
+		-- body is in plain view reads as occluded, and with wallhack off they lost their
+		-- outline entirely -- while the seeker standing beside them, whose head happened to
+		-- be clear, kept theirs. Two seekers side by side, one marked, one not.
+		--
+		-- Skipping the trace is not a workaround. The outline is real world-space geometry
+		-- drawn into the depth buffer, so a seeker genuinely behind a wall has their outline
+		-- behind that wall too and it is not visible. The GPU was always doing this job
+		-- correctly; the trace was a second, worse opinion on the same question, and it only
+		-- ever existed to feed the fill.
+		local needTrace = inTimed or (inSeekers and seekerWallhack)
+		local visible = not needTrace or not IsOccluded(viewPos, eyePos, p)
 
 		-- Past the player's outline range the rim no longer resolves, so drop them rather
 		-- than demote them. Moving a plainly visible player into the occluded half would
