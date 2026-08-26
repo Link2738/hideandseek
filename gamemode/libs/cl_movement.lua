@@ -82,7 +82,7 @@ local function Open()
 	-- Row geometry, written down rather than left to chance. Every piece has its own band
 	-- and they do not touch:
 	--
-	--   0..22    label on the left, live value on the right
+	--   0..22    label
 	--   22..46   the slider bar
 	--   46..66   help text
 	--
@@ -150,11 +150,6 @@ local function Open()
 
 			draw.SimpleText(fld.label, "PS_DefaultBold", M.Margin, LABEL_Y,
 				owner and T.Text or T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-
-			-- The value on the right, so the number is readable without squinting at the
-			-- slider's own box, which is small and sits under the thumb.
-			draw.SimpleText(math.Round(sl:GetValue()), "PS_DefaultBold", w - M.Margin, LABEL_Y,
-				T.Accent, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 
 			draw.SimpleText(fld.help, "PS_Default", M.Margin, HELP_Y,
 				T.TextDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
