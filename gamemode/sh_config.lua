@@ -26,7 +26,11 @@ HASCFG.GameLength        = 40      -- total game length (minutes)
 -- behind that crate a second ago and you still look like you. Bear Hunt needed two because
 -- the bear had to be recognisable on sight; here the outline does that job, and it does it
 -- without touching what anyone is wearing.
-HASCFG.DefaultModel = "models/player/kleiner.mdl"
+-- Zinnia was Bear Hunt's victim model, which makes it the right one to inherit: it is the
+-- body most players there already associate with "running and hiding" rather than "hunting",
+-- and now that a caught player keeps their model, the seeker wears it too.
+HASCFG.DefaultModel = "models/gemboi/pokemon/zinnia/zinnia.mdl"
+
 -- Movement
 HASCFG.StepSize                  = 48    -- engine step-up height (default 18); higher = easier to walk over ledges/rough geo
 HASCFG.AirAccelerate             = 500    -- sv_airaccelerate (default 10); 800 = proper surf feel

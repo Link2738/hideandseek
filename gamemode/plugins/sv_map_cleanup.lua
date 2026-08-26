@@ -7,6 +7,17 @@
 
 if not SERVER then return end
 
+-- The gamemode's folder name, captured NOW rather than read when the hook below fires.
+--
+-- GM only exists while gamemode files are being loaded, which is when this file is
+-- included -- by the time InitPostEntity runs, the table is GAMEMODE and GM is nil. Reading
+-- it down there errored the whole hook, taking the map-text cleanup and the damage
+-- suppression with it.
+--
+-- GAMEMODE.FolderName would also work at call time, but capturing at load time is what the
+-- rest of the gamemode does and it cannot go stale.
+local FOLDER = GM and GM.FolderName or "hideandseek"
+
 -- Damage source log: fires only when damage actually lands on a player (post-suppression).
 -- Toggle with HASCFG.LogDamage in sh_config.lua.
 hook.Add("PlayerHurt", "DamageSourceLog", function(victim, attacker, healthRemaining, damageTaken)
@@ -25,7 +36,7 @@ hook.Add("InitPostEntity", "RemoveMapTextEntities", function()
 	-- Any key not present falls back to sh_config.lua defaults.
 	-- -------------------------------------------------------------------------
 	local mapName    = game.GetMap()
-	local fullPath   = "gamemodes/" .. GM.FolderName .. "/gamemode/plugins/map_configs/" .. mapName .. ".lua"
+	local fullPath   = "gamemodes/" .. FOLDER .. "/gamemode/plugins/map_configs/" .. mapName .. ".lua"
 	if file.Exists(fullPath, "GAME") then
 		local src = file.Read(fullPath, "GAME")
 		local chunk = src and CompileString(src, fullPath, false)
@@ -36,12 +47,12 @@ hook.Add("InitPostEntity", "RemoveMapTextEntities", function()
 				HASCFG[k] = v
 				count = count + 1
 			end
-			print(string.format("[BearHunt] Loaded map config for '%s' (%d override(s))", mapName, count))
+			print(string.format("[HAS] Loaded map config for '%s' (%d override(s))", mapName, count))
 		else
-			print(string.format("[BearHunt] map_configs/%s.lua did not return a table - ignored", mapName))
+			print(string.format("[HAS] map_configs/%s.lua did not return a table - ignored", mapName))
 		end
 	else
-		print(string.format("[BearHunt] No map config for '%s', using sh_config.lua defaults", mapName))
+		print(string.format("[HAS] No map config for '%s', using sh_config.lua defaults", mapName))
 	end
 
 	-- -------------------------------------------------------------------------
