@@ -25,6 +25,11 @@ if CLIENT then
 	SWEP.DrawCrosshair = true
 end
 
+-- Explicit. A single-file SWEP with no Base does not reliably inherit weapon_base's
+-- deploy and think plumbing, which is the difference between a weapon that exists and one
+-- that is merely registered.
+SWEP.Base           = "weapon_base"
+
 SWEP.Author         = ""
 SWEP.Category       = "Hide and Seek"
 SWEP.Spawnable      = false
@@ -58,13 +63,14 @@ function SWEP:Deploy()
 	return true
 end
 
--- No PrimaryAttack. The tag used to live here and could not stay: PointShop re-gives a
--- player's equipped SWEPs one second after spawn, deliberately after the gamemode loadout,
--- and Give switches the active weapon. Anyone with ps_empty_hands or any other shop SWEP
--- equipped was holding that instead of this, so their clicks reached nothing.
+-- No attack functions, on purpose. This weapon's whole job is to make the player look
+-- empty-handed.
 --
--- Tagging is a rule of the gamemode, not a property of one weapon, so it moved to a
--- server-side hook (sv_rounds.lua) that fires on attack regardless of what is held.
+-- Tagging is a rule of the gamemode, not a property of a weapon, and it lives in
+-- sv_rounds.lua. That is not only tidiness: PointShop re-gives a player's equipped SWEPs a
+-- second after spawn and Give switches the active weapon, so a player who owns any shop
+-- weapon is not holding this one. A tag that lived in here would work only for players who
+-- had bought nothing.
 --
 -- No reload, no ammo, nothing to drop.
 function SWEP:Reload() end

@@ -21,6 +21,16 @@
 -- GLOBAL so init.lua's lifecycle hooks can see them across the include boundary.
 -- Do NOT make these local.
 SeekerChosen = false                   -- true once a seeker exists; false during the hiding window
+
+-- Declared HERE, at the top, and used well below.
+--
+-- It was previously declared beside the tagging code, which sits AFTER PLAYER:Caught in
+-- this file -- and a Lua local is not in scope above its own declaration. So Caught was
+-- indexing a nil global, the file died on that line, and everything below it never loaded:
+-- Caught itself, both tag hooks, CheckLastHider, and the trail functions. ChooseSeeker is
+-- above the break, which is why rounds started and the blind worked while nothing could
+-- ever be caught.
+local PLAYER = FindMetaTable("Player")
 LastHiderCalled = false                   -- has Last Hider been announced this round
 local RoundLiveTime = 0                -- CurTime() when the seeker was picked (for survivor rewards)
 
@@ -276,8 +286,6 @@ end
 -- and edge detection, none of which the addon has and any one of which could silently
 -- refuse a catch. Stripped back to what it is supposed to do.
 -- ============================================================================
-
-local PLAYER = FindMetaTable("Player")
 
 local TOUCH_SQR = 78 * 78
 
