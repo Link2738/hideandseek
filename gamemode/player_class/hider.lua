@@ -14,7 +14,14 @@ CLASS.CrouchedWalkSpeed = HASCFG.HiderDuckSpeed
 CLASS.RunSpeed          = HASCFG.HiderRunSpeed
 CLASS.DuckSpeed         = HASCFG.HiderDuckSpeed
 CLASS.JumpPower         = HASCFG.JumpPower
-CLASS.DrawViewModel     = true
+-- FALSE, and explicitly so. meta:OnSpawn treats nil as true (see shared.lua), so this
+-- cannot simply be deleted.
+--
+-- Nobody in this gamemode holds a weapon worth looking at, and the class is what gets the
+-- last word: PlayerLoadout gives has_hands, whose Deploy turns the viewmodel off, and then
+-- OnSpawn runs afterwards and turned it straight back on. That is the HEV arms doing their
+-- suit-up animation on spawn.
+CLASS.DrawViewModel     = false
 CLASS.CanUseFlashlight  = true
 CLASS.MaxHealth         = 100
 CLASS.StartHealth       = 100
