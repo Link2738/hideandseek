@@ -157,6 +157,15 @@ local function Open()
 	f:Refresh()
 end
 
+-- Registers as an owner tool, which puts a star button in the PointShop menu header for
+-- the owner and nobody else -- the button is not built at all for other players, so there
+-- is nothing for them to find.
+hook.Add("PS_CollectOwnerTools", "HAS_MovementTool", function(add)
+	add("Movement", Open)
+end)
+
+-- Kept as well. Useful when the shop is not open, and the only way in if PointShop is not
+-- running at all.
 concommand.Add("has_movement", Open, nil, "Open the movement tuning panel.")
 
 -- Values are wanted before the panel is ever opened, so the first open is populated rather
