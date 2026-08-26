@@ -157,7 +157,7 @@ end
 -- TEAM-CHANGE NOTIFICATION
 -- ============================================================================
 
-net.Receive("fretta_teamchange", function()
+net.Receive("HAS_TeamChange", function()
 	local ply = net.ReadEntity()
 	local old = net.ReadUInt(16)
 	local new = net.ReadUInt(16)

@@ -81,7 +81,7 @@ COREFW:Dbg("INIT", "init.lua loaded, setting up network strings")
 -- NETWORK STRINGS
 -- ============================================================================
 
-util.AddNetworkString("fretta_teamchange")
+util.AddNetworkString("HAS_TeamChange")
 util.AddNetworkString("RoundAddedTime")
 util.AddNetworkString("HAS_SeekerState")
 util.AddNetworkString("HAS_Caught")
@@ -970,7 +970,7 @@ function GM:OnPlayerChangedTeam(ply, old, new)
 		ply:Spawn()
 	end
 
-	net.Start("fretta_teamchange")
+	net.Start("HAS_TeamChange")
 		net.WriteEntity(ply)
 		net.WriteUInt(old, 16)
 		net.WriteUInt(new, 16)
@@ -1069,8 +1069,12 @@ end
 -- Admin commands migrated to ULX (see ulx/modules/sh/bear_hunt.lua)
 -- Old chat command handler removed - now handled by ULX system
 
--- Disable fretta voting, optimize server
-RunConsoleCommand("fretta_voting", "0")
+-- Server-side optimisation.
+--
+-- The RunConsoleCommand("fretta_voting", "0") that used to lead this block is gone. This
+-- gamemode has not been built on Fretta for a long time and Fretta is not installed, so the
+-- convar does not exist and the engine answered every boot with `Unknown command`. It was
+-- disabling a vote system that was not there.
 hook.Remove("PlayerTick", "TickWidgets")
 if widgets then widgets.PlayerTick = function() end end
 timer.Remove("CheckHookTimes")
