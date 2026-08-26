@@ -287,7 +287,9 @@ end
 -- refuse a catch. Stripped back to what it is supposed to do.
 -- ============================================================================
 
-local TOUCH_SQR = 78 * 78
+-- 50 units. The addon uses 78; that was too generous here, where hiders walk slower and
+-- there is no line-of-sight check to stop a catch landing through a thin wall.
+local TOUCH_SQR = 50 * 50
 
 local function CanSeek(ply)
 	return IsValid(ply) and ply:Alive() and ply:Team() == TEAM_SEEK
