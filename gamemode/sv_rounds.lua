@@ -1,8 +1,8 @@
 --[[
 	Hide and Seek - Round System
-	(was HAS Hunt's sv_infection.lua)
+	(was Bear Hunt's sv_infection.lua)
 
-	This was HAS Hunt's *infection* system: a special round type that fired on a random
+	This was Bear Hunt's *infection* system: a special round type that fired on a random
 	roll, in which a hidden alpha emerged from the crowd and every victim it caught joined
 	its side. It ran maybe one round in four.
 
@@ -24,19 +24,27 @@ SeekerChosen = false                   -- true once a seeker exists; false durin
 LastHiderCalled = false                   -- has Last Hider been announced this round
 local RoundLiveTime = 0                -- CurTime() when the seeker was picked (for survivor rewards)
 
--- Pick the round's seeker out of the hiders, in place, once the hiding window is up.
+-- Pick the round's seeker, at the top of the round, and blind them while everyone hides.
 --
--- Exactly one, always. HAS Hunt scaled its bear count with the playercount because bears
+-- Exactly one, always. Bear Hunt scaled its bear count with the playercount because bears
 -- were drawn before the round started and had to hold a whole map on their own. Here the
 -- seeker pool grows by itself every time somebody is caught, so seeding more than one only
 -- shortens the round.
+--
+-- This runs at round start rather than at the end of the hiding window, which is a change
+-- from how the infection round it descends from worked. There the seeker was a surprise
+-- that emerged from the crowd after a delay, and the delay was the suspense. Inherited
+-- as-is that is strictly worse than the bear it replaced: the player about to be picked
+-- spends the whole hiding window walking around with normal vision, watching where every
+-- single hider goes, and only then finds out they are the one hunting. The hiding window
+-- stops being a chance to hide and becomes a chance to be watched hiding.
+--
+-- So the seeker is picked first and blinded for the duration, which is the actual game:
+-- somebody covers their eyes and counts while everybody else hides.
 function ChooseSeeker()
 	SeekerChosen = true
 	LastHiderCalled = false
 
-	COREFW:Dbg("INFECT", "Hiding window over - picking the seeker...")
-
-	-- Pick a random living hider to become the seeker
 	local candidates = {}
 	for _, p in ipairs(team.GetPlayers(TEAM_HIDE)) do
 		if IsValid(p) and p:Alive() then
@@ -45,7 +53,7 @@ function ChooseSeeker()
 	end
 
 	if #candidates == 0 then
-		COREFW:Dbg("INFECT", "ERROR: No living hiders to pick as seeker!")
+		COREFW:Dbg("ROUND", "ERROR: No living hiders to pick as seeker!")
 		SeekerChosen = false
 		net.Start("HAS_SeekerState") net.WriteBool(false) net.Broadcast()
 
@@ -59,36 +67,55 @@ function ChooseSeeker()
 		return
 	end
 
-	local seeker = candidates[math.random(#candidates)]
-	local seekerPos = seeker:GetPos()
-	local seekerAng = seeker:EyeAngles()
+	-- Whoever was caught first last round seeks this one, if they are still here and still
+	-- playing. The standard playground rule, and it rewards nothing: being found first is
+	-- not an achievement, which is exactly why it is a fair way to choose. It also means
+	-- the person who spent the least time hiding last round gets the most agency in this
+	-- one, so a bad round is over rather than compounding.
+	local seeker
+	if HASCFG.FirstCaughtSeeks and IsValid(GAMEMODE.FirstCaught)
+		and GAMEMODE.FirstCaught:Team() == TEAM_HIDE and GAMEMODE.FirstCaught:Alive() then
+		seeker = GAMEMODE.FirstCaught
+		COREFW:Dbg("ROUND", "Seeker is last round's first catch: " .. seeker:Nick())
+	else
+		seeker = candidates[math.random(#candidates)]
+		COREFW:Dbg("ROUND", "Seeker drawn at random: " .. seeker:Nick())
+	end
+	GAMEMODE.FirstCaught = nil
 
-	COREFW:Dbg("INFECT", "Seeker chosen: " .. seeker:Nick() .. " at " .. tostring(seekerPos))
-
-	-- Straight onto the seeker team, with no flag set on the way. The alpha branch this
-	-- used to mark is gone: the first seeker is the same as every seeker caught after them.
+	-- Onto the seeker team and respawned at a seeker spawn rather than left standing where
+	-- they were. They cannot see it happen, but the hiders can: a seeker who starts in the
+	-- middle of the pack tells everyone standing near them exactly where the hunt begins.
 	seeker:SetTeam(TEAM_SEEK)
 	seeker:Spawn()
 
-	-- Teleport back to where they were standing (among the victims)
-	timer.Simple(0, function()
-		if IsValid(seeker) then
-			seeker:SetPos(seekerPos)
-			seeker:SetEyeAngles(seekerAng)
-		end
-	end)
+	-- Blind them for the hiding window. Bear Hunt froze its bear instead, which sounds
+	-- equivalent and is not: a frozen bear still has a camera, so it spends the countdown
+	-- watching people pick hiding places it can walk straight to. Taking the picture away
+	-- is the part that matters; movement is stopped too (see GM:StartCommand) because a
+	-- blind player wandering into the map is only funny once.
+	local blind = HASCFG.HideTime or 12
+	SetGlobalFloat("BlindEndTime", CurTime() + blind)
 
-	-- Announce
-	PrintMessage(HUD_PRINTTALK, seeker:Nick() .. " is seeking! Anyone caught joins the hunt.")
+	PrintMessage(HUD_PRINTTALK, seeker:Nick() .. " is seeking, and is blind for " .. blind .. " seconds. Hide.")
 	net.Start("HAS_SeekerState") net.WriteBool(true) net.Broadcast()
 
-	-- The seeker is immediately active (no freeze timer — they came out of the crowd)
-	HAS.IsSeekerLoose = true
+	-- Not loose until they can see. The catch Think is gated on this, so raising it now
+	-- would let a blind seeker catch anyone who walked into them.
+	HAS.IsSeekerLoose = false
 
-	-- Notify for seeker emergence effect
-	net.Start("HAS_Caught")
-		net.WriteEntity(seeker)
-	net.Broadcast()
+	timer.Create("HAS_Unblind", blind, 1, function()
+		if not (GAMEMODE and GAMEMODE:InRound()) then return end
+		HAS.IsSeekerLoose = true
+
+		for _, p in ipairs(team.GetPlayers(TEAM_SEEK)) do
+			if IsValid(p) then p:EmitSound("npc/roller/mine/rmine_blip3.wav", 90, 100) end
+		end
+		PrintMessage(HUD_PRINTTALK, "The seeker can see. Good luck.")
+
+		hook.Call("HASSeekerReleased")
+		BroadcastLua("hook.Call('HASSeekerReleased')")
+	end)
 
 	-- Mark the start of the hunt for survivor reward tracking
 	RoundLiveTime = CurTime()
@@ -98,12 +125,9 @@ function ChooseSeeker()
 		end
 	end
 
-	-- Check LMS immediately after seeker chosen (handles 2-player edge case)
+	-- Handles the two-player case, where picking the seeker leaves exactly one hider.
 	timer.Simple(0.5, function()
-		if GAMEMODE then
-			COREFW:Dbg("LMS", "[InfectionActivate] calling CheckLastManStanding (post-seeker 0.5s)")
-			GAMEMODE:CheckLastHider()
-		end
+		if GAMEMODE then GAMEMODE:CheckLastHider() end
 	end)
 end
 

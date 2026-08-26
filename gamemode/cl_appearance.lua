@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Appearance menu section
+	Bear vs. Victims v2 - Appearance menu section
 
 	Registers the gamemode's client appearance settings (cl_config.lua) with whatever is
 	hosting an appearance menu. The pointshop addon hosts one; the contract is documented at

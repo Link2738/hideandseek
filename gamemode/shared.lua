@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Shared Component
+	Bear vs. Victims v2 - Shared Component
 	A clean standalone gamemode (no Fretta dependency)
 	------------------------------------------------------
 ]]
@@ -411,6 +411,49 @@ include("sh_lang.lua")
 HAS = HAS or {}
 HAS.IsSeekerLoose = false
 
+-- Is the round's seeker currently blind?
+--
+-- Derived from one networked float rather than a flag pushed over the wire, so server and
+-- client cannot disagree about it and a player who joins mid-window gets the right answer
+-- for free. The reference gamemode this idea comes from recomputed a boolean every Tick on
+-- both realms and had to keep them in step; a deadline needs neither.
+--
+-- Reads false between rounds because OnRoundEnd zeroes the deadline.
+function HAS.SeekerBlind()
+	local endTime = GetGlobalFloat("BlindEndTime", 0)
+	return endTime > 0 and CurTime() < endTime
+end
+
+-- Seconds of blind left, for the countdown on the HUD. Never negative.
+function HAS.BlindTimeLeft()
+	local endTime = GetGlobalFloat("BlindEndTime", 0)
+	if endTime <= 0 then return 0 end
+	return math.max(0, endTime - CurTime())
+end
+
+-- Movement lock for a blinded seeker.
+--
+-- Blinding without this is worse than not blinding at all: the player still has a mouse and
+-- a keyboard, so they walk off into the map they cannot see and spend the round stuck in
+-- geometry or drowned. Attack and score are left through so they are not fighting a dead
+-- input device for the whole countdown.
+local BLIND_ALLOWED = { IN_ATTACK, IN_ATTACK2, IN_RELOAD, IN_SCORE }
+
+function GM:StartCommand(ply, cmd)
+	if ply:Team() ~= TEAM_SEEK then return end
+	if not HAS.SeekerBlind() then return end
+
+	local buttons = cmd:GetButtons()
+	cmd:ClearMovement()
+	cmd:ClearButtons()
+
+	local keep = 0
+	for _, b in ipairs(BLIND_ALLOWED) do
+		if bit.band(buttons, b) ~= 0 then keep = bit.bor(keep, b) end
+	end
+	cmd:SetButtons(keep)
+end
+
 function HAS:Print(msg, clr) COREFW:Print(msg, clr) end
 function HAS:Good(msg)       COREFW:Good(msg)       end
 function HAS:Warn(msg)       COREFW:Warn(msg)       end
@@ -492,10 +535,10 @@ TEAM_SPEC = TEAM_SPECTATOR
 
 -- Kept pointing at the same two numbers on purpose, not left behind by the rename.
 --
--- Addons on this server read the team globals by their HAS Hunt names: the ULX forceteam
+-- Addons on this server read the team globals by their Bear Hunt names: the ULX forceteam
 -- and spawn modules both do, and PointShop category files carry raw AllowedTeams numbers
 -- with "-- TEAM_BEAR" written beside them. None of those are in this repo, and the ones
--- that are shared with the HAS Hunt server cannot be edited to suit this gamemode without
+-- that are shared with the Bear Hunt server cannot be edited to suit this gamemode without
 -- breaking that one. Two aliases are cheaper than a fork of every addon.
 TEAM_VICTIMS = TEAM_HIDE
 TEAM_BEAR    = TEAM_SEEK

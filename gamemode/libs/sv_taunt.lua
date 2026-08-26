@@ -1,5 +1,5 @@
 --[[
-    HAS vs. Victims - Taunt System (server)
+    Bear vs. Victims - Taunt System (server)
     Victims only. F4 key triggers a random taunt sound.
     Gives PointShop points on use. Cooldown prevents spam.
     Config lives in sh_config.lua under HASCFG.Taunts / HASCFG.TauntsDir etc.

@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Client Appearance Settings
+	Bear vs. Victims v2 - Client Appearance Settings
 
 	Per-player display preferences. Affects only the client that set them, never gameplay
 	state, and never what anyone else sees.

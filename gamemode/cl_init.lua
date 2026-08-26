@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Client Core
+	Bear vs. Victims v2 - Client Core
 	Includes, fonts, optimizations, death notices, team-change notifications,
 	observer input, view helpers.
 	------------------------------------------------------

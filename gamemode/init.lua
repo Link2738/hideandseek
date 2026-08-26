@@ -201,7 +201,11 @@ function GM:SetInRound(b)
 end
 
 function GM:GetRoundTime(iNum)
-	return self.RoundLength
+	-- The hiding window is added on top of the round rather than taken out of it, so
+	-- HASCFG.RoundTime means what it says: that many seconds of actual hunting. Counting
+	-- the blind against the clock would pay the hiders for time nobody was looking for
+	-- them, and would quietly shorten the hunt every time an admin raised HideTime.
+	return self.RoundLength + (HASCFG.HideTime or 0)
 end
 
 function GM:AddRoundTime(t)
@@ -365,7 +369,7 @@ function GM:OnPreRoundStart(num)
 		end
 	end
 
-	-- No seeker is drawn here. HAS Hunt picked its bears before the round and scaled the
+	-- No seeker is drawn here. Bear Hunt picked its bears before the round and scaled the
 	-- count with the playercount; Hide and Seek starts with the whole server hiding and picks
 	-- the one seeker out of them after the hiding window, in ChooseSeeker.
 	--
@@ -390,32 +394,21 @@ function GM:OnRoundStart(num)
 	COREFW:Dbg("ROUND", "OnRoundStart(" .. num .. ") - unfreezing all")
 	UTIL_UnFreezeAllPlayers()
 
-	-- The hiding window. Everyone is loose and unmarked until it expires, then one of them
-	-- is picked. Unconditional now that this is the only round type there is.
-	self._HidingWindow = true
-	local delay = HASCFG.HideTime or 12
-	COREFW:Dbg("INFECT", "Seeker will be picked from the hiders in " .. delay .. " seconds...")
-	timer.Simple(delay, function()
-		if GAMEMODE and GAMEMODE:InRound() then
-			GAMEMODE._HidingWindow = false
-			ChooseSeeker()
-		end
-	end)
+	-- Seeker first, hiding window second. ChooseSeeker blinds them and sets the timer that
+	-- lifts it; see the note there for why the pick does not wait for the window to expire.
+	ChooseSeeker()
 
 	hook.Call("OnRoundStart", nil, num)
 	BroadcastLua("hook.Call('OnRoundStart', nil, " .. num .. ")")
-
-	-- The HideTime release timer is gone with the pre-round draw. It existed to hold a
-	-- bear in place while the victims scattered, then let it loose. There is nobody to hold
-	-- now: the seeker does not exist during the hiding window, and the moment it does exist
-	-- it is already loose and standing where it was hiding. ChooseSeeker raises
-	-- HAS.IsSeekerLoose itself, at the only moment the flag can mean anything.
 end
 
 function GM:OnRoundEnd(num)
 	HAS.IsSeekerLoose = false  -- explicit false, not nil (prevents nil-comparison edge cases)
-	self._HidingWindow = false
 	timer.Remove("LMSRegen")
+	timer.Remove("HAS_Unblind")
+	-- Zero rather than left at the last round's value, so nothing between rounds reads a
+	-- stale deadline and decides the seeker is blind during the intermission.
+	SetGlobalFloat("BlindEndTime", 0)
 	-- Clear per-round player state.
 	-- Any collision override a special round set is dropped here, before the per-player
 	-- clear below, so the re-apply in that loop lands on the restored default rather than
@@ -488,10 +481,10 @@ end
 function GM:CheckPlayerDeathRoundEnd()
 	if not self:InRound() then return end
 
-	-- Nothing to decide during the hiding window: everyone is a hider and there is no
-	-- seeker yet, so "one team left alive" is trivially true and would end the round the
-	-- instant it began.
-	if self._HidingWindow then return end
+	-- Nothing to decide while the seeker is still blind. Hiders are scattering and nobody
+	-- can be caught, so the only way the counts move is a fall or a map hazard, and ending
+	-- the round on that would end it before it started.
+	if HAS.SeekerBlind() then return end
 
 	local Teams = self:GetTeamAliveCounts()
 	COREFW:Dbg("ROUND", "CheckPlayerDeathRoundEnd: seekerChosen=" .. tostring(SeekerChosen))
@@ -768,6 +761,15 @@ function GM:PlayerDeathThink(ply)
 	if t == TEAM_HIDE and self:InRound() and SeekerChosen then
 		COREFW:Dbg("DEATH", "Caught: " .. ply:Nick() .. " -> seeker")
 
+		-- First catch of the round seeks the next one. Recorded here rather than in
+		-- DoPlayerDeath because this is the branch that actually converts someone: a hider
+		-- who dies to a fall during the blind never reaches it, and should not inherit the
+		-- next round's seat for having lost an argument with a ledge.
+		if not IsValid(self.FirstCaught) then
+			self.FirstCaught = ply
+			COREFW:Dbg("ROUND", "First catch of the round: " .. ply:Nick())
+		end
+
 		-- Check LMS BEFORE changing team (exclude this player from count)
 		COREFW:Dbg("LMS", "[PlayerDeathThink] calling CheckLastManStanding for convert: " .. ply:Nick() .. " team=" .. ply:Team() .. " alive=" .. tostring(ply:Alive()))
 		self:CheckLastHider(ply)
@@ -1033,7 +1035,7 @@ end
 function GM:PlayerDisconnected(ply)
 	PrintMessage(HUD_PRINTTALK, ply:Name() .. " has left the server.")
 
-	-- No seeker replacement on disconnect. HAS Hunt refilled the bear slot because bears
+	-- No seeker replacement on disconnect. Bear Hunt refilled the bear slot because bears
 	-- were a fixed draw made before the round: lose one and the round could be left with
 	-- nobody hunting. Here the seekers are ex-hiders, so pulling a replacement out of the
 	-- hider pool would drain the people the round is waiting on, one disconnect at a time.

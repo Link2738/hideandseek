@@ -34,7 +34,7 @@ function CLASS:OnSpawn(pl)
 	pl:SetCustomCollisionCheck(true)
 
 	-- Every seeker gets the same grace period before they can catch, the round's first
-	-- included. HAS Hunt gave the alpha none, because the alpha was a surprise and the
+	-- included. Bear Hunt gave the alpha none, because the alpha was a surprise and the
 	-- point was that it could take someone standing next to it; here the seeker is
 	-- announced, so a moment to get clear of whoever was beside you is what stops a catch
 	-- from being decided by where the crowd happened to be standing.

@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Custom Modern HUD
+	Bear vs. Victims v2 - Custom Modern HUD
 	All drawn with draw.RoundedBox / draw.SimpleText  (NO Fretta VGUI panels).
 	------------------------------------------------------
 ]]
@@ -232,29 +232,33 @@ local function BearHUDPaint()
 	end
 
 	-- ----------------------------------------------------------------
-	-- CENTER: hiding-window countdown (goes away once the seeker exists)
+	-- CENTER: hiding-window countdown
+	--
+	-- Read off the same networked deadline the blind itself uses, not recomputed from
+	-- RoundStartTime plus the config value. Those two agree right up until an admin changes
+	-- HideTime mid-round, at which point the banner counts down to a moment that is not
+	-- when the seeker actually opens their eyes -- which is the one number on screen that
+	-- has to be true.
 	-- ----------------------------------------------------------------
-	if not (HAS and HAS.SeekerChosen) then
-		local roundStart = GetGlobalFloat("RoundStartTime", 0)
-		if roundStart > 0 then
-			local remain = (HASCFG.HideTime - (CurTime() - roundStart)) + 1
-			local bannerMsg
+	do
+		local remain = HAS.BlindTimeLeft()
+		local bannerMsg
 
-			if remain < 1 and remain > -6 then
-				bannerMsg = HASLang.seekerchosen
-			elseif remain > 0 then
-				bannerMsg = HASLang.hidetimer .. math.Round(remain)
-			end
+		if remain > 0 then
+			bannerMsg = HASLang.hidetimer .. math.ceil(remain)
+		elseif GetGlobalFloat("BlindEndTime", 0) > 0
+			and CurTime() - GetGlobalFloat("BlindEndTime", 0) < 5 then
+			bannerMsg = HASLang.seekerchosen
+		end
 
-			if bannerMsg then
-				local bW = math.max(500, #bannerMsg * 14)
-				local bH = 52
-				local bX = sw / 2 - bW / 2
-				local bY = sh * 0.12
+		if bannerMsg then
+			local bW = math.max(500, #bannerMsg * 14)
+			local bH = 52
+			local bX = sw / 2 - bW / 2
+			local bY = sh * 0.12
 
-				draw.RoundedBox(8, bX, bY, bW, bH, col_bg_dark)
-				draw.SimpleText(bannerMsg, "BearHUD_Medium", sw / 2, bY + bH / 2, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-			end
+			draw.RoundedBox(8, bX, bY, bW, bH, col_bg_dark)
+			draw.SimpleText(bannerMsg, "BearHUD_Medium", sw / 2, bY + bH / 2, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		end
 	end
 
@@ -295,4 +299,28 @@ local function BearHUDPaint()
 	end
 end
 
-hook.Add("HUDPaint", "BearHUDPaint", BearHUDPaint)
+-- The blind seeker's screen: black, one line of text, nothing else.
+--
+-- Painted here rather than as a separate HUDPaint hook because hook order in GMod is
+-- insertion order and nothing more -- a second hook would draw either always-under or
+-- always-over the HUD depending on which file loaded first, which is not something to
+-- leave to chance for the one screen a player cannot see past. Owning both means the
+-- ordering is written down.
+local blindBG = Color(0, 0, 0, 255)
+
+hook.Add("HUDPaint", "BearHUDPaint", function()
+	local me = LocalPlayer()
+	if IsValid(me) and me:Team() == TEAM_SEEK and HAS.SeekerBlind() then
+		local sw, sh = ScrW(), ScrH()
+		surface.SetDrawColor(blindBG)
+		surface.DrawRect(0, 0, sw, sh)
+
+		draw.SimpleText("You are seeking.", "BearHUD_Big", sw / 2, sh / 2 - 40,
+			col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText("Eyes open in " .. math.ceil(HAS.BlindTimeLeft()), "BearHUD_Medium",
+			sw / 2, sh / 2 + 6, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		return
+	end
+
+	BearHUDPaint()
+end)

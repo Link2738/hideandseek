@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Admin Commands
+	Bear vs. Victims v2 - Admin Commands
 	ULX commands for server administration
 ]]
 

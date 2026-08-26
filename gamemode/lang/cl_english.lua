@@ -12,8 +12,8 @@ Seekers are outlined. Hiders are not.
 
 Have fun!]]
 
-HASLang.hidetimer        = "A seeker is chosen in "
-HASLang.seekerchosen     = "A seeker has been chosen. Run."
+HASLang.hidetimer        = "Hide! The seeker can see in "
+HASLang.seekerchosen     = "The seeker can see. Run."
 HASLang.seekerAFK        = "The seeker didn't move since the round started, and was sent to spectators for being AFK."
 HASLang.HidersWin        = "Time Up - the Hiders Win!"
 HASLang.SeekersWin       = "Everyone was found - the Seekers Win!"

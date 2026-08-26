@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Custom Modern Scoreboard
+	Bear vs. Victims v2 - Custom Modern Scoreboard
 	Full rewrite: avatars, alive icons, server info bar, screen dim,
 	clickable player rows with context menu (copy SteamID, open profile,
 	report, admin commands).

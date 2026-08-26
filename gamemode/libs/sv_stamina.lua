@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Server Stamina System (authoritative)
+	Bear vs. Victims v2 - Server Stamina System (authoritative)
 
 	Rewritten from the original client-only BurgerStamina (which a cheater could just
 	not run -> infinite sprint). The server now owns the stamina value and enforces

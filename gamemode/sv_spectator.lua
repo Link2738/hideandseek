@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Spectator System
+	Bear vs. Victims v2 - Spectator System
 	Split out of init.lua (pure code-motion; no behaviour change).
 	All functions are GM methods / concommands, so they resolve at runtime regardless
 	of include order.

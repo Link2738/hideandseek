@@ -7,8 +7,8 @@ HASLang = HASLang or {}
 
 -- Defaults (overwritten by lang file)
 HASLang.gmhelp              = "Welcome to Hide and Seek!"
-HASLang.hidetimer           = "A seeker is chosen in "
-HASLang.seekerchosen        = "A seeker has been chosen. Run."
+HASLang.hidetimer           = "Hide! The seeker can see in "
+HASLang.seekerchosen        = "The seeker can see. Run."
 HASLang.seekerAFK           = "The seeker was AFK and sent to spectators."
 HASLang.HidersWin           = "Time Up - the Hiders Win!"
 HASLang.SeekersWin          = "Everyone was found - the Seekers Win!"

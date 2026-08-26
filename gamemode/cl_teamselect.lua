@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Custom Team Selection Panel
+	Bear vs. Victims v2 - Custom Team Selection Panel
 	Clean modern look using DFrame + DButton.
 	------------------------------------------------------
 ]]

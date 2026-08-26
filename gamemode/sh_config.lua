@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Game Configuration
+	Bear vs. Victims v2 - Game Configuration
 	Edit these values to customise your server.
 ]]
 
@@ -83,7 +83,8 @@ HASCFG.LongTauntPoints   = 10
 HASCFG.PSkey             = KEY_F8
 
 -- Round shape
-HASCFG.HideTime              = 12      -- seconds everyone gets to hide before the seeker is picked
+HASCFG.HideTime          = 20      -- seconds the seeker is blind while everyone hides
+HASCFG.FirstCaughtSeeks  = true    -- the round's first catch seeks the next round
 HASCFG.SeekerHP    = 100     -- seeker health
 HASCFG.SeekerSpeed = 300     -- seeker run speed
 HASCFG.SeekerCatchDelay = 3       -- seconds before a newly-caught seeker can catch

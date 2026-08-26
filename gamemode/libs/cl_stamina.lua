@@ -1,5 +1,5 @@
 --[[
-	HAS vs. Victims v2 - Client Stamina (display only)
+	Bear vs. Victims v2 - Client Stamina (display only)
 
 	The server now owns and enforces stamina (see sv_stamina.lua). This file just
 	receives the synced value and exposes it for the HUD bar (cl_hud.lua reads
