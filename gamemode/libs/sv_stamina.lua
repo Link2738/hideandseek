@@ -7,7 +7,7 @@
 	the value (see cl_stamina.lua).
 
 	Enforcement note: we strip IN_SPEED rather than clamping run speed on purpose, so
-	this never fights the LMS / Second Wind SetRunSpeed buffs in init.lua.
+	this never fights any other SetRunSpeed the gamemode applies.
 
 	Controlled by HASCFG.StaminaEnabled.
 ]]

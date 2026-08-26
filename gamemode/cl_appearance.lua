@@ -82,21 +82,23 @@ local function BuildAuraPreview(parent, w, h)
 	-- Whichever team is being shown, through the same functions the world uses, so the pulse
 	-- toggles and the oscillation speed are the real ones.
 	local function AuraColour()
-		if root._team == "victim" then
+		if root._team == "hider" then
 			return HAS.RevealColour(previewCol, RealTime(), 5)
 		end
 		return HAS.SeekerAuraColour(previewCol, RealTime())
 	end
 
+	-- Same model for both switches. That is not laziness in the preview: both teams wear
+	-- the same thing in this gamemode, so a preview that swapped the model between them
+	-- would be showing a difference that does not exist and hiding the one that does --
+	-- which is the colour, and is the entire thing being edited here.
 	local function SetTeam(id)
 		root._team = id
-		mdl:SetModel(id == "victim"
-			and (HASCFG.HiderModel or "models/player/kleiner.mdl")
-			or  (HASCFG.SeekerModel   or "models/player/kleiner.mdl"))
+		mdl:SetModel(HASCFG.DefaultModel or "models/player/kleiner.mdl")
 		FrameModel(mdl)
 	end
 
-	SetTeam("bear")
+	SetTeam("seeker")
 
 	mdl.PreDrawModel = function(s, ent)
 		if root._mode ~= "outline" then return end
@@ -144,10 +146,10 @@ local function BuildAuraPreview(parent, w, h)
 		end
 	end
 
-	-- Team switch. The victim reveal had no preview at all before this, so those colours
+	-- Team switch. The hider reveal had no preview at all before this, so those colours
 	-- were being picked blind.
 	ButtonRow(modelH + 8,
-		{ { id = "bear", label = "Bear" }, { id = "victim", label = "Victim" } },
+		{ { id = "seeker", label = "Seeker" }, { id = "hider", label = "Hider" } },
 		function() return root._team end, SetTeam)
 
 	-- Presentation switch. Outline is line of sight, fill is the through-wall reveal; they
@@ -199,7 +201,7 @@ local function BuildCatchPreview(parent, w, h)
 
 		-- The adrenaline text pulses in world, so it pulses here.
 		local pulse = math.abs(math.sin(RealTime() * 2.5)) * 0.6 + 0.2
-		draw.SimpleText("ADRENALINE", "BearHUD_Small", pw / 2, lastY + bannerH + 24,
+		draw.SimpleText("YOU ARE THE LAST ONE", "BearHUD_Small", pw / 2, lastY + bannerH + 24,
 			Into(sub, HASClientCFG.AdrenalineText, math.floor(pulse * 200 + 55)),
 			TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end

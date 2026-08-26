@@ -20,8 +20,13 @@ HASCFG.RoundLimit       = 8        -- rounds before mapvote
 HASCFG.GameLength        = 40      -- total game length (minutes)
 
 -- Models
-HASCFG.HiderModel      = "models/gemboi/pokemon/zinnia/zinnia.mdl"
-HASCFG.SeekerModel        = "models/gemboi/ssbu/ice_climbers/polar_bear.mdl"
+-- The gamemode's default playermodel. One, not one per team.
+--
+-- Both teams wear the same thing: getting caught changes your role, not your body. You were
+-- behind that crate a second ago and you still look like you. Bear Hunt needed two because
+-- the bear had to be recognisable on sight; here the outline does that job, and it does it
+-- without touching what anyone is wearing.
+HASCFG.DefaultModel = "models/player/kleiner.mdl"
 -- Movement
 HASCFG.StepSize                  = 48    -- engine step-up height (default 18); higher = easier to walk over ledges/rough geo
 HASCFG.AirAccelerate             = 500    -- sv_airaccelerate (default 10); 800 = proper surf feel
@@ -89,13 +94,15 @@ HASCFG.SeekerHP    = 100     -- seeker health
 HASCFG.SeekerSpeed = 300     -- seeker run speed
 HASCFG.SeekerCatchDelay = 3       -- seconds before a newly-caught seeker can catch
 
--- Last Hider
-HASCFG.LastHiderBonus     = 400     -- bonus points for being the last hider at the buzzer
-HASCFG.LastHiderPerBear   = 15      -- additional bonus points per alive seeker when it triggers
-HASCFG.LastHiderSpeedBoost = 40      -- extra run speed for the last hider
-HASCFG.LastHiderHP         = 200     -- health given to the last hider
-HASCFG.LastHiderRegen      = 3       -- HP regen per second for the last hider
-HASCFG.LastHiderRegenCap   = 200     -- max HP the regen can reach
+-- Last hider. A trail and nothing else: see GM:CheckLastHider for why the HP, speed,
+-- regen and through-wall reveal that used to come with this are gone.
+HASCFG.LastHiderBonus      = 400            -- bonus points for surviving to the buzzer as the last one
+HASCFG.LastHiderTrail      = true           -- leave a trail behind the last hider
+HASCFG.LastHiderTrailColour = Color(255, 80, 80)
+
+-- Seekers see hiders through walls in the closing seconds. Off: the round timer already
+-- ends a stalled round, and a wallhack is a heavy answer to somebody wedged in a vent.
+HASCFG.EndgameReveal = false
 
 -- Survivor rewards: points for staying hidden
 HASCFG.SurvivorPointsPerSec   = 1       -- points per second spent hidden

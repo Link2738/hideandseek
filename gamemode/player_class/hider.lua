@@ -1,6 +1,9 @@
 --[[
 	Hider Player Class
 	Everyone starts here. Caught players move to the Seeker class.
+
+	No CLASS.PlayerModel -- see the note in seeker.lua. Both classes leave the model to
+	meta:OnPlayerModel, which is what keeps a catch from changing how you look.
 ]]
 
 local CLASS = {}
@@ -11,7 +14,6 @@ CLASS.CrouchedWalkSpeed = HASCFG.HiderDuckSpeed
 CLASS.RunSpeed          = HASCFG.HiderRunSpeed
 CLASS.DuckSpeed         = HASCFG.HiderDuckSpeed
 CLASS.JumpPower         = HASCFG.JumpPower
-CLASS.PlayerModel       = HASCFG.HiderModel
 CLASS.DrawViewModel     = true
 CLASS.CanUseFlashlight  = true
 CLASS.MaxHealth         = 100

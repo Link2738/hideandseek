@@ -107,33 +107,19 @@ CreateConVar("bear_min_players", "2", FCVAR_ARCHIVE, "Minimum non-spectator play
 -- single seeker is picked out of the live hiders in ChooseSeeker -- so neither had a
 -- caller left once that branch went.
 
--- Model fix (ensure correct models at all times)
--- Runs on a 0.5s timer instead of Think (every frame) for performance.
--- Respects PointShop-equipped playermodels (_PS_ActivePlayerModel flag)
--- FIX: Skip iteration entirely when not in a round — saves 64 string compares/sec between rounds.
-timer.Create("ModelFix", 0.5, 0, function()
-	if not GAMEMODE:InRound() then return end
-	for _, ply in ipairs(player.GetAll()) do
-		if ply:Team() == TEAM_HIDE and ply:GetModel() ~= HASCFG.HiderModel then
-			-- Symmetric with the bear branch below: anything that is not the team model and
-			-- is not a PointShop model the player actually has equipped gets corrected.
-			--
-			-- This used to test only for the bear model specifically, so team-disguise was
-			-- caught but any OTHER wrong model was left alone indefinitely — which is what a
-			-- stale holster restore leaves behind.
-			if not ply._PS_ActivePlayerModel or ply:GetModel() ~= ply._PS_ActivePlayerModel then
-				ply:SetModel(HASCFG.HiderModel)
-			end
-		elseif (ply:Team() == TEAM_SEEK) and ply:GetModel() ~= HASCFG.SeekerModel then
-			-- Bears keep their PointShop-equipped playermodel if they equipped it while already a bear.
-			-- Nothing overrides a carried PS model on conversion any more, so _PS_ActivePlayerModel
-			-- here is whatever the player actually has equipped.
-			if not ply._PS_ActivePlayerModel or ply:GetModel() ~= ply._PS_ActivePlayerModel then
-				ply:SetModel(HASCFG.SeekerModel)
-			end
-		end
-	end
-end)
+-- The ModelFix timer is gone.
+--
+-- It ran twice a second over every player, comparing their model against their team's model
+-- and correcting anything that did not match, with an exemption for a PointShop model the
+-- player actually had equipped. It existed because two teams had two models and any number
+-- of things could leave someone wearing the wrong one -- a stale holster restore, a
+-- mid-round team change, a disguise.
+--
+-- With one shared default there is no wrong-team model to correct to. Every model a player
+-- can legitimately have is now either HASCFG.DefaultModel or something they own and
+-- equipped, and PS_ResolvePlayerModel decides between those on spawn and on team change.
+-- A polling loop that re-derives the same answer 120 times a minute is not a safety net
+-- once the two inputs it arbitrates between have collapsed into one.
 
 -- ============================================================================
 -- UTILITY FUNCTIONS
@@ -404,7 +390,6 @@ end
 
 function GM:OnRoundEnd(num)
 	HAS.IsSeekerLoose = false  -- explicit false, not nil (prevents nil-comparison edge cases)
-	timer.Remove("LMSRegen")
 	timer.Remove("HAS_Unblind")
 	-- Zero rather than left at the last round's value, so nothing between rounds reads a
 	-- stale deadline and decides the seeker is blind during the intermission.
@@ -416,7 +401,6 @@ function GM:OnRoundEnd(num)
 	HAS.ForcePlayerCollision = nil
 
 	for _, p in ipairs(player.GetAll()) do
-		p:SetNWBool("IsLMS", false)
 		p:ApplyCollisionRules()
 	end
 	hook.Call("OnRoundEnd", nil, num)
@@ -506,7 +490,7 @@ function GM:CheckPlayerDeathRoundEnd()
 	local hidersAlive = Teams[TEAM_HIDE] or 0
 
 	if hidersAlive == 1 and not LastHiderCalled then
-		COREFW:Dbg("LMS", "[CheckPlayerDeathRoundEnd] hidersAlive=1, triggering LMS!")
+		COREFW:Dbg("ROUND", "hidersAlive=1, calling last hider")
 		self:CheckLastHider()
 	end
 
@@ -770,8 +754,12 @@ function GM:PlayerDeathThink(ply)
 			COREFW:Dbg("ROUND", "First catch of the round: " .. ply:Nick())
 		end
 
-		-- Check LMS BEFORE changing team (exclude this player from count)
-		COREFW:Dbg("LMS", "[PlayerDeathThink] calling CheckLastManStanding for convert: " .. ply:Nick() .. " team=" .. ply:Team() .. " alive=" .. tostring(ply:Alive()))
+		-- If they were the last hider, their trail goes with them. Left alive it would keep
+		-- drawing off a player who is now a seeker.
+		HAS.KillHiderTrail(ply)
+
+		-- Checked BEFORE the team change, excluding this player: they are still on the
+		-- hider team at this instant and would count themselves as a survivor.
 		self:CheckLastHider(ply)
 
 		-- Store death position for respawn
@@ -865,15 +853,12 @@ function GM:DoPlayerDeath(ply, attacker, dmg)
 		ply._HiddenSince = nil
 
 		-- Immediate check excluding the dying player
-		COREFW:Dbg("LMS", "[DoPlayerDeath] calling CheckLastManStanding (immediate) for: " .. ply:Nick() .. " team=" .. ply:Team() .. " alive=" .. tostring(ply:Alive()))
 		self:CheckLastHider(ply)
 
-		-- Delayed backup check (lets death fully process for edge cases like admin slay)
+		-- Delayed backup, for edge cases where the death has not fully processed yet
+		-- (admin slay is the usual one).
 		timer.Simple(0.3, function()
-			if GAMEMODE then
-				COREFW:Dbg("LMS", "[DoPlayerDeath] calling CheckLastManStanding (delayed 0.3s backup)")
-				GAMEMODE:CheckLastHider()
-			end
+			if GAMEMODE then GAMEMODE:CheckLastHider() end
 		end)
 	end
 

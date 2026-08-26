@@ -4,6 +4,11 @@
 	Was three classes wearing one file: an alpha bear with a size and HP buff, a normal
 	bear drawn before the round, and an infected convert on a catch delay. Hide and Seek
 	has one kind of seeker, so OnSpawn has one branch.
+
+	No CLASS.PlayerModel, deliberately. Conversion swaps the class, so a class that owned a
+	model would swap the model on every catch -- which is the one thing this gamemode says
+	it does not do. Speeds stay per-class: appearance is shared between the teams, but a
+	seeker moving differently from a hider is the point.
 ]]
 
 local CLASS = {}
@@ -14,7 +19,6 @@ CLASS.CrouchedWalkSpeed = HASCFG.SeekerDuckSpeed
 CLASS.RunSpeed          = HASCFG.SeekerRunSpeed
 CLASS.DuckSpeed         = HASCFG.SeekerDuckSpeed
 CLASS.JumpPower         = HASCFG.JumpPower
-CLASS.PlayerModel       = HASCFG.SeekerModel
 CLASS.DrawViewModel     = true
 CLASS.CanUseFlashlight  = true
 CLASS.MaxHealth         = 100

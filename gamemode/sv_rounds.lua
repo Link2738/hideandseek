@@ -131,85 +131,81 @@ function ChooseSeeker()
 	end)
 end
 
--- Check if only 1 victim remains (Last Man Standing)
--- excludePlayer: optional player to exclude from count (the one dying/converting)
+-- Is there exactly one hider left, and if so, mark them.
+--
+-- excludePlayer: the player currently being caught, who is still on TEAM_HIDE at the moment
+-- this runs and would otherwise be counted as one of the survivors.
+--
+-- Bear Hunt made this moment into a hero turn: the last victim got 200hp, a speed boost, HP
+-- regen, an ammo resupply, a points jackpot scaled by the number of bears, and a permanent
+-- through-wall view of every one of them. That is the shape of a horde shooter's last
+-- stand, and it is exactly wrong here. The last hider is not making a stand, they are
+-- hiding, and buffing them fights the seekers who have already done the work.
+--
+-- What is actually needed is the opposite: a nudge toward finishing the round. So the last
+-- hider gets a trail and nothing else.
+--
+-- A trail rather than a reveal, on purpose. A reveal shows the seekers where the last hider
+-- IS, which is the round being over with extra steps. A trail shows where they have BEEN --
+-- a lead to follow, which still has to be followed, and which is worth nothing at all if
+-- they stay still. It helps a stalled round without deciding it.
 function GM:CheckLastHider(excludePlayer)
-	COREFW:Dbg("LMS", ">>> CheckLastManStanding CALLED | SeekerChosen=" .. tostring(SeekerChosen) .. " LMSTriggered=" .. tostring(LastHiderCalled) .. " exclude=" .. tostring(excludePlayer))
-	if not SeekerChosen then COREFW:Dbg("LMS", "  EARLY EXIT: no seeker yet") return end
-	if LastHiderCalled then COREFW:Dbg("LMS", "  EARLY EXIT: LMS already triggered") return end
+	if not SeekerChosen or LastHiderCalled then return end
 
-	local victims = team.GetPlayers(TEAM_HIDE)
 	local alive = {}
-	for _, v in ipairs(victims) do
-		local isExcluded = (v == excludePlayer)
-		local isAlive = v:Alive()
-		local isObserver = v:IsObserver()
-		COREFW:Dbg("LMS", "  victim: " .. v:Nick() .. " alive=" .. tostring(isAlive) .. " observer=" .. tostring(isObserver) .. " excluded=" .. tostring(isExcluded) .. " team=" .. v:Team())
-		if not isExcluded and isAlive and not isObserver then table.insert(alive, v) end
+	for _, v in ipairs(team.GetPlayers(TEAM_HIDE)) do
+		if v ~= excludePlayer and v:Alive() and not v:IsObserver() then
+			table.insert(alive, v)
+		end
 	end
-	COREFW:Dbg("LMS", "  RESULT: " .. #alive .. " alive victims after filtering")
 
-	if #alive == 1 then
-		local lms = alive[1]
-		LastHiderCalled = true
-		COREFW:Dbg("INFECT", "LAST MAN STANDING: " .. lms:Nick())
+	if #alive ~= 1 then return end
 
-		-- Notify all clients
-		net.Start("HAS_LastHider")
-			net.WriteEntity(lms)
-		net.Broadcast()
+	local last = alive[1]
+	LastHiderCalled = true
+	COREFW:Dbg("ROUND", "Last hider: " .. last:Nick())
 
-		-- === LMS HERO BUFF ===
-		-- Full health
-		local lmsHP = HASCFG.LastHiderHP or 200
-		lms:SetMaxHealth(lmsHP)
-		lms:SetHealth(lmsHP)
+	net.Start("HAS_LastHider")
+		net.WriteEntity(last)
+	net.Broadcast()
 
-		-- Speed boost
-		local lmsSpeed = HASCFG.LastHiderSpeedBoost or 40
-		lms:SetRunSpeed(lms:GetRunSpeed() + lmsSpeed)
-		lms:SetWalkSpeed(lms:GetWalkSpeed() + math.floor(lmsSpeed * 0.5))
-
-		-- Mark as LMS (for client wallhack rendering)
-		lms:SetNWBool("IsLMS", true)
-
-		-- Adrenaline HP regen (ticks every second)
-		timer.Create("LMSRegen", 1, 0, function()
-			if not IsValid(lms) or not lms:Alive() or lms:Team() ~= TEAM_HIDE then
-				timer.Remove("LMSRegen")
-				return
-			end
-			local regen = HASCFG.LastHiderRegen or 3
-			local cap = HASCFG.LastHiderRegenCap or 200
-			if lms:Health() < cap then
-				lms:SetHealth(math.min(lms:Health() + regen, cap))
-			end
-		end)
-
-		PrintMessage(HUD_PRINTTALK, lms:Nick() .. " is the LAST MAN STANDING! Adrenaline surge!")
-
-		-- Award LMS bonus immediately (bear count bonus)
-		local bearCount = 0
-		for _, p in ipairs(player.GetAll()) do
-			if IsValid(p) and p:Alive() and (p:Team() == TEAM_SEEK) then
-				bearCount = bearCount + 1
-			end
-		end
-		local perBear
-		if bearCount >= 20 then
-			perBear = 20000
-		else
-			perBear = (HASCFG.LastHiderPerBear or 15) * bearCount
-		end
-		if lms.PS_GivePoints and perBear > 0 then
-			lms:PS_GivePoints(perBear)
-			if bearCount >= 20 then
-				lms:PS_Notify("LMS vs " .. bearCount .. " bears! JACKPOT +20,000 points!")
-			else
-				lms:PS_Notify("LMS vs " .. bearCount .. " bears! +" .. perBear .. " bonus points")
-			end
-		end
-
-		COREFW:Dbg("INFECT", "LMS buffs applied: HP=" .. lmsHP .. " speed+=" .. lmsSpeed .. " regen=" .. (HASCFG.LastHiderRegen or 3) .. "/s wallhacks=ON bearBonus=" .. perBear)
-	end
+	PrintMessage(HUD_PRINTTALK, last:Nick() .. " is the last hider.")
+	HAS.GiveHiderTrail(last)
 end
+
+-- The last hider's trail.
+--
+-- Server-side, so every client renders it without any of the aura's per-frame collection,
+-- occlusion tracing and render-state juggling. One call, and the engine does the rest.
+function HAS.GiveHiderTrail(ply)
+	if not HASCFG.LastHiderTrail then return end
+	if not IsValid(ply) then return end
+
+	HAS.KillHiderTrail(ply)
+	ply.HiderTrail = util.SpriteTrail(ply, 0, HASCFG.LastHiderTrailColour,
+		true, 8, 0, 1.75, 0.01, "trails/laser.vmt")
+end
+
+-- Killing it takes both calls, in this order.
+--
+-- Fire("Kill") tells the engine to stop the sprite; Remove() drops the entity. Doing only
+-- the second leaves the trail hanging in the world with nothing attached to it, which is
+-- the failure the reference implementation guards against in all four places it removes
+-- one -- and it is not obvious enough to be safe to rediscover, so it lives in one function
+-- that every caller goes through.
+function HAS.KillHiderTrail(ply)
+	if not IsValid(ply) or not IsValid(ply.HiderTrail) then
+		if IsValid(ply) then ply.HiderTrail = nil end
+		return
+	end
+	ply.HiderTrail:Fire("Kill", 0, 0)
+	ply.HiderTrail:Remove()
+	ply.HiderTrail = nil
+end
+
+-- Every way the trail can stop being wanted. Caught is handled where the catch is, in
+-- init.lua's PlayerDeathThink.
+hook.Add("PlayerDisconnected", "HAS_TrailCleanup", function(ply) HAS.KillHiderTrail(ply) end)
+hook.Add("OnRoundEnd", "HAS_TrailCleanup", function()
+	for _, p in ipairs(player.GetAll()) do HAS.KillHiderTrail(p) end
+end)

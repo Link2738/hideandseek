@@ -335,6 +335,20 @@ end
 function meta:OnLoadout()          self:CallClassFunction("Loadout") end
 function meta:OnDeath()            end
 
+-- The model of last resort.
+--
+-- Reached only when nothing else has answered: PS_ResolvePlayerModel runs first and an
+-- equipped shop model wins outright, so this is what a player with nothing equipped wears.
+--
+-- The player class branch is still here because the base gamemode's Default and Spectator
+-- classes are entitled to use it. Neither Hider nor Seeker sets PlayerModel, on purpose --
+-- a catch swaps the class, so a class-owned model would swap the model on every catch, and
+-- looking exactly the same after being caught is the rule the whole gamemode is built on.
+--
+-- HASCFG.DefaultModel rather than the player's own cl_playermodel: everyone starts the
+-- round identical, and picking a body is what the shop is for. Falling through to
+-- cl_playermodel would hand a free permanent disguise to anyone who set it in the main
+-- menu, which in a game about telling people apart is not a small thing.
 function meta:OnPlayerModel()
 	local C = self:GetPlayerClass()
 	if C and C.PlayerModel then
@@ -344,10 +358,10 @@ function meta:OnPlayerModel()
 		self:SetModel(mdl)
 		return
 	end
-	local cl_mdl = self:GetInfo("cl_playermodel")
-	local modelname = player_manager.TranslatePlayerModel(cl_mdl)
-	util.PrecacheModel(modelname)
-	self:SetModel(modelname)
+
+	local mdl = HASCFG.DefaultModel or "models/player/kleiner.mdl"
+	util.PrecacheModel(mdl)
+	self:SetModel(mdl)
 end
 
 function meta:AllowFlashlight(b)     self.m_bFlashlight = b end
