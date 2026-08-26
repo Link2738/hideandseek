@@ -35,19 +35,15 @@ CLASS.FullRotation      = false
 -- PlayerSpawn — PLAYER:ApplyCollisionRules in shared.lua owns that now and runs before the
 -- class hook would. An empty stub would still be dispatched on every spawn.
 
-function CLASS:OnDeath(pl, attacker, dmginfo)
-	-- Silent during the hiding window. Nobody can be caught yet, so a death here is a fall
-	-- or a map hazard, and the caught sound would announce something that did not happen.
-	if GetGlobalFloat("RoundStartTime", CurTime()) + HASCFG.HideTime > CurTime() then
-		return
-	end
-
-	pl:EmitSound("bear/victim_dies.mp3", 140)
-
-	-- NOTE: the move onto the seeker team is handled by init.lua:PlayerDeathThink.
-	-- Do NOT set team here — it would fire before DoPlayerDeath's last-hider check, so the
-	-- player being caught would already count as a seeker when CheckLastHider runs.
-end
+-- No CLASS:OnDeath.
+--
+-- It played bear/victim_dies.mp3, a Bear Hunt asset under a bear/ path, on every catch --
+-- and catches do not go through death any more, so it only ever fired for a map hazard or
+-- an admin slay. A death scream for someone who was not caught by anybody says the wrong
+-- thing twice over.
+--
+-- The sound for being caught is on the client now (cl_init.lua), where it belongs: it is
+-- feedback for the person it happened to, not an event in the world.
 
 function CLASS:Think(pl) end
 

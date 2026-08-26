@@ -185,7 +185,6 @@ net.Receive("HAS_TeamChange", function()
 		RunConsoleCommand("bear_spectate", "0")
 	end
 
-	chat.PlaySound("buttons/button15.wav")
 end)
 
 -- ============================================================================
@@ -1020,7 +1019,6 @@ local LastHiderShowTime = 0
 net.Receive("HAS_SeekerState", function()
 	if net.ReadBool() then
 		CatchFlashAlpha = 200
-		surface.PlaySound("ambient/alarms/warningbell1.wav")
 	end
 end)
 
@@ -1029,7 +1027,7 @@ net.Receive("HAS_Caught", function()
 	local ply = net.ReadEntity()
 	if IsValid(ply) and ply == LocalPlayer() then
 		CatchFlashAlpha = 255
-		surface.PlaySound("npc/zombie/zombie_pain1.wav")
+		surface.PlaySound("physics/body/body_medium_impact_soft7.wav")
 	else
 		CatchFlashAlpha = math.max(CatchFlashAlpha, 80)
 	end
@@ -1044,7 +1042,7 @@ net.Receive("HAS_LastHider", function()
 	LastHiderName = last:Nick()
 	LastHiderShowTime = CurTime() + 5
 	LastHiderFlashAlpha = 255
-	surface.PlaySound("buttons/button17.wav")
+	surface.PlaySound("ui/medic_alert.wav")
 
 	-- Chat line as well as the banner. The banner is five seconds and gone; the chat line
 	-- is still there for anyone who was looking somewhere else, and it is where players
@@ -1055,9 +1053,6 @@ net.Receive("HAS_LastHider", function()
 		color_white, " " .. (HASLang.lastHider or "is the last hider.")
 	)
 
-	if last == LocalPlayer() then
-		surface.PlaySound("ambient/alarms/klaxon1.wav")
-	end
 end)
 
 -- Scratch colours for the effects below. Reused rather than rebuilt, because these run every

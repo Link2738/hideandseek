@@ -119,7 +119,7 @@ function ChooseSeeker()
 		HAS.SeekerReleased = true
 
 		for _, p in ipairs(team.GetPlayers(TEAM_SEEK)) do
-			if IsValid(p) then p:EmitSound("npc/roller/mine/rmine_blip3.wav", 90, 100) end
+			if IsValid(p) then p:EmitSound("coach/coach_attack_here.wav", 90, 100) end
 		end
 		PrintMessage(HUD_PRINTTALK, "The seeker can see. Good luck.")
 
