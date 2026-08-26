@@ -68,5 +68,5 @@ hook.Add("EntityTakeDamage", "HiderNoMiscDamage", function(ent, dmginfo)
 		end
 		dmginfo:ScaleDamage(0)
 	end
-	-- Fall damage for hiders is handled globally by sv_map_cleanup.lua (SuppressFallDamage toggle)
+	-- Falls cost jump power and stamina rather than health -- see GM:GetFallDamage.
 end)

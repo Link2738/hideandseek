@@ -817,8 +817,58 @@ function GM:DoPlayerDeath(ply, attacker, dmg)
 	end
 end
 
+-- Falling hurts, without doing damage.
+--
+-- Ported whole from light_hide_and_seek. Nobody in this gamemode takes damage -- everyone
+-- is in god mode and being caught is a team change -- so a fall cannot cost health. What it
+-- costs instead is mobility: a hard landing drops your jump power for a few seconds, and a
+-- very hard one takes a bite out of your stamina.
+--
+-- That is why it is part of the flow rather than flavour. A hider who throws themselves off
+-- a gantry to break line of sight arrives slower and cannot jump their way out of the next
+-- corner, so height becomes a decision instead of a free escape. It works on seekers the
+-- same way, which keeps a chase honest.
+--
+-- The gendered voice lines from the reference are not ported: it picks a male or female
+-- pain sound from a per-player cvar, and this gamemode has one shared model.
+local FALL_HURT   = 600   -- below this, a landing costs nothing
+local FALL_WINDED = 650   -- above this, it costs stamina as well
+local FALL_JUMP   = 85    -- jump power while limping
+
 function GM:GetFallDamage(ply, speed)
-	return self.RealisticFallDamage and speed / 8 or 10
+	-- Not during the hiding window: the seeker is frozen and blind, and hiders dropping into
+	-- position should not be limping before anyone is even looking for them.
+	if not self:InRound() or HAS.SeekerBlind() then return 0 end
+	if speed < FALL_HURT then return 0 end
+
+	-- How long the limp lasts, scaled by how far they fell.
+	local time = math.Round(speed / 666, 1)
+
+	ply:EmitSound("player/pl_fleshbreak.wav")
+	ply:ViewPunch(Angle(0, math.random(-speed / 45, speed / 45), 0))
+
+	ply:SetJumpPower(FALL_JUMP)
+	timer.Create("HAS_FallRestore_" .. ply:EntIndex(), time, 1, function()
+		if not IsValid(ply) or ply:Team() == TEAM_SPECTATOR then return end
+		-- Back to the live value, not the config one. Jump power is owner-tunable at
+		-- runtime, so reading HASCFG here would quietly undo a change made in the panel
+		-- every time somebody landed badly.
+		ply:SetJumpPower(HAS.Movement and HAS.Movement.Get("JumpPower") or HASCFG.JumpPower)
+	end)
+
+	-- Either way the landing interrupts stamina regen; a bad enough one also spends it.
+	ply._StaminaNextRegen = CurTime() + 2
+
+	if speed >= FALL_WINDED then
+		ply:EmitSound("physics/cardboard/cardboard_box_strain1.wav")
+		ply.BurgerStamina = math.max((ply.BurgerStamina or 0) - time * 20, 0)
+	end
+
+	hook.Run("HASPlayerFallDamage", ply, speed)
+
+	-- Zero damage returned deliberately. God mode would eat it anyway, and returning a
+	-- number here would make this look like it still deals damage to anyone reading it.
+	return 0
 end
 
 function GM:PlayerShouldTakeDamage(ply, attacker)

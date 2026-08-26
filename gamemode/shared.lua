@@ -529,7 +529,6 @@ GM.MaximumDeathLength       = 0
 GM.MinimumDeathLength       = 0
 GM.AutomaticTeamBalance     = false
 GM.ForceJoinBalancedTeams   = false
-GM.RealisticFallDamage      = HASCFG.RealisticFallDamage
 GM.AddFragsToTeamScore      = false
 
 GM.NoAutomaticSpawning      = true

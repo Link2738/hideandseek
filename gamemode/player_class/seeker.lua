@@ -82,5 +82,5 @@ hook.Add("EntityTakeDamage", "SeekerNoMiscDamage", function(ent, dmginfo)
 		end
 		dmginfo:ScaleDamage(0)
 	end
-	-- Fall damage for seekers is handled globally by sv_map_cleanup.lua (SuppressFallDamage toggle)
+	-- Falls cost jump power and stamina rather than health -- see GM:GetFallDamage.
 end)

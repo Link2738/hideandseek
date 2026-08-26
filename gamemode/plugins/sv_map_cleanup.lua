@@ -84,13 +84,13 @@ hook.Add("EntityTakeDamage", "SuppressMapDamage", function(target, dmginfo)
 		dmginfo:SetDamage(0) return
 	end
 
-	-- Fall damage (no entity source; handled before the player-bail below)
-	if bit.band(dt, DMG_FALL) ~= 0 then
-		if HASCFG.SuppressFallDamage then
-			dmginfo:SetDamage(0)
-		end
-		return  -- never hit by further checks regardless
-	end
+	-- Fall damage never does health damage in this gamemode. GM:GetFallDamage returns 0 and
+	-- god mode would eat it regardless -- what a fall costs is jump power and stamina, which
+	-- is applied there rather than here.
+	--
+	-- Still bailing early rather than falling through: DMG_FALL has no entity attacker, so
+	-- the checks below would treat it as a world hazard and start reasoning about it.
+	if bit.band(dt, DMG_FALL) ~= 0 then return end
 
 	-- For everything below, skip if a real player is the attacker (bear/weapon damage)
 	if IsValid(attacker) and attacker:IsPlayer() then return end

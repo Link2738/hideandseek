@@ -44,7 +44,6 @@ HASCFG.AirAccelerate             = 500    -- sv_airaccelerate (default 10); high
 HASCFG.Gravity                   = 525    -- sv_gravity (default 600); lower = longer jumps, more air time
 
 -- Physics
-HASCFG.RealisticFallDamage = false
 -- Freeze cam on being caught: the camera locks onto whoever got you.
 --
 -- This said true while shared.lua hardcoded GM.EnableFreezeCam = false, so the config had
@@ -150,7 +149,6 @@ HASCFG.WeaponWhitelist = {
 
 -- Non-player damage suppression (map trigger_hurt, env_fire, world, etc.)
 -- Set true to BLOCK that damage type from all non-player sources.
-HASCFG.SuppressFallDamage        = false  -- fall damage (overrides RealisticFallDamage when true)
 HASCFG.SuppressTriggerHurt       = true   -- trigger_hurt brush zones (incl. water kill zones)
 HASCFG.SuppressFireDamage        = true   -- env_fire / ignite
 HASCFG.SuppressExplosionDamage   = false  -- explosion damage from non-player sources
