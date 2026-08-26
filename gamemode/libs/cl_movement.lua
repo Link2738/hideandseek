@@ -97,6 +97,7 @@ local function Open()
 	local HELP_Y    = 56
 
 	local f = UI.Frame({
+		remember = "has_movement",
 		title = "Movement",
 		w     = 460,
 		-- header + status strip + body margins + rows + footer, with a little slack.
