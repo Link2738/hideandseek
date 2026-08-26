@@ -58,35 +58,15 @@ function CLASS:OnSpawn(pl)
 	end)
 end
 
-local CATCH_RANGE_SQR = 65 * 65
-
--- liveHiders is built once per tick by GM:Think and shared by every bear, so this
--- no longer allocates or rescans per bear. DistToSqr avoids a square root per check.
-function CLASS:Think(pl, liveHiders)
-	if not SERVER then return end
-	if not HAS.SeekerReleased then return end
-	-- Removed: `if not GetGlobalFloat("RoundEndTime") then return end`. The value was
-	-- fetched per bear per tick, tested for nil, and never used — and GetGlobalFloat with
-	-- no default returns 0 rather than nil when unset, so the guard could never fire
-	-- anyway. This function reads no round timing at all.
-	if not pl.CanCatch then return end
-	if not pl:Alive() then return end
-	if not liveHiders then return end
-
-	local myPos = pl:GetPos()
-	for i = 1, #liveHiders do
-		local vict = liveHiders[i]
-		if IsValid(vict) and vict ~= pl and myPos:DistToSqr(vict:GetPos()) < CATCH_RANGE_SQR then
-			local d = DamageInfo()
-			d:SetAttacker(pl)
-			-- Fixed lethal amount rather than exactly Health(), so armour or a damage
-			-- scaling hook can't leave the victim alive at 1hp.
-			d:SetDamage(10000)
-			d:SetDamageType(DMG_GENERIC)
-			vict:TakeDamageInfo(d)
-		end
-	end
-end
+-- No Think. The catch used to live here: an automatic proximity check, run every tick per
+-- seeker, dealing lethal damage to any hider within 65 units.
+--
+-- It is now an aimed click in entities/weapons/has_hands.lua. That is a change in feel
+-- rather than a bug fix -- a proximity catch cannot be missed and cannot be aimed, so a
+-- seeker only had to touch you and every doorway was lethal.
+--
+-- It also removes the per-tick cost entirely, along with the liveHiders list GM:Think built
+-- to feed it.
 
 function CLASS:OnDeath(pl, attacker, dmginfo) end
 

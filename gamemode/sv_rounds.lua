@@ -191,6 +191,83 @@ function StartAFKWatch(seeker)
 	end)
 end
 
+-- ============================================================================
+-- BEING CAUGHT
+-- ============================================================================
+
+-- A hider becomes a seeker. In place, with no death involved.
+--
+-- This replaces the inherited Bear Hunt path, which routed every catch through lethal
+-- damage: the seeker class Think dealt 10,000 damage to anyone within 65 units, the hider
+-- died, and PlayerDeathThink respawned them on the seeker team at the position they died.
+-- It worked, and it produced a death sound, a ragdoll, a black frame and a respawn every
+-- single time somebody was tagged.
+--
+-- Ported from light_hide_and_seek, which never kills anyone: every player is in god mode
+-- from spawn, so being caught is a team change where you stand. You keep running, you are
+-- just running for the other side now. That is most of the difference in feel, and it also
+-- removes three things that can go wrong -- death, respawn, and restoring the position --
+-- from the most common event in the game.
+local PLAYER = FindMetaTable("Player")
+
+function PLAYER:Caught(seeker)
+	if self:Team() ~= TEAM_HIDE then return end
+	if not GAMEMODE:InRound() then return end
+
+	COREFW:Dbg("ROUND", "Caught: " .. self:Nick() .. " by " ..
+		(IsValid(seeker) and seeker:Nick() or "?"))
+
+	-- Checked BEFORE the team change and excluding this player: at this instant they are
+	-- still on the hider team and would count themselves among the survivors.
+	GAMEMODE:CheckLastHider(self)
+
+	-- First catch of the round seeks the next one.
+	if not IsValid(GAMEMODE.FirstCaught) then
+		GAMEMODE.FirstCaught = self
+		COREFW:Dbg("ROUND", "First catch of the round: " .. self:Nick())
+	end
+
+	-- Their trail goes with them. Left alive it would keep drawing off a seeker.
+	HAS.KillHiderTrail(self)
+
+	-- Time spent hidden pays out here rather than in DoPlayerDeath, which no longer runs
+	-- for a catch.
+	if self._HiddenSince and self.PS_GivePoints then
+		local survived = CurTime() - self._HiddenSince
+		local timePts = math.floor(survived * (HASCFG.SurvivorPointsPerSec or 1))
+		if timePts > 0 then
+			self:PS_GivePoints(timePts)
+			self:PS_Notify("Stayed hidden " .. math.floor(survived) .. "s! +" .. timePts .. " points")
+		end
+	end
+	self._HiddenSince = nil
+
+	self:SetTeam(TEAM_SEEK)
+
+	-- The class carries the speeds, and nothing has respawned to apply them.
+	-- CheckPlayerClassOnSpawn picks up the new team's class and OnSpawn pushes its fields
+	-- onto the player -- the same calls a respawn would have made, without the respawn.
+	self:CheckPlayerClassOnSpawn()
+	self:OnSpawn()
+
+	-- Frag to whoever tagged them.
+	if IsValid(seeker) and seeker:IsPlayer() then
+		seeker:AddFrags(1)
+	end
+	self:AddDeaths(1)
+
+	net.Start("HAS_Caught")
+		net.WriteEntity(self)
+	net.Broadcast()
+
+	hook.Run("HASPlayerCaught", seeker, self)
+
+	-- Round end is driven from here now. Nobody dies, so the PostPlayerDeath hook that used
+	-- to drive it never fires for a catch -- without this, tagging the last hider would leave
+	-- the round running to the clock with nobody left to find.
+	GAMEMODE:CheckPlayerDeathRoundEnd()
+end
+
 -- Is there exactly one hider left, and if so, mark them.
 --
 -- excludePlayer: the player currently being caught, who is still on TEAM_HIDE at the moment

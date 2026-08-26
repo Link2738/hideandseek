@@ -536,45 +536,10 @@ end
 function GM:Think()
 	self.BaseClass:Think()
 
-	-- FIX: Cache player.GetAll() once per tick (was allocating a new table every tick)
-	local plys = player.GetAll()
-
-	-- Build the living-victim list once per tick and hand it to the class Think.
-	-- The HAS class used to call team.GetPlayers(TEAM_HIDE) itself, which meant one
-	-- table allocation and a full scan *per bear* — during a late infection round with
-	-- 28 bears that was ~28 allocations and 100+ distance checks every tick.
-	--
-	-- Gated on the same condition the consumer uses. CLASS:Think bails immediately unless
-	-- HAS.SeekerReleased is set, which covers every pre-release tick of every round — the
-	-- list was being built and trimmed for a reader that had already returned.
-	local liveHiders = HAS._HiderScratch or {}
-	HAS._HiderScratch = liveHiders
-
-	if HAS.SeekerReleased then
-		local n = 0
-		for i = 1, #plys do
-			local p = plys[i]
-			if p:Team() == TEAM_HIDE and p:Alive() then
-				n = n + 1
-				liveHiders[n] = p
-			end
-		end
-		for i = n + 1, #liveHiders do liveHiders[i] = nil end
-
-		-- Dispatched to bears only. CLASS:Think is an empty function for Victims
-		-- (player_class/hider.lua) and absent for Spectator, so every non-seeker player was
-		-- paying a CallClassFunction lookup and call per tick to reach a no-op.
-		for i = 1, #plys do
-			local p = plys[i]
-			if p:Team() == TEAM_SEEK then
-				p:CallClassFunction("Think", liveHiders)
-			end
-		end
-	elseif liveHiders[1] ~= nil then
-		-- Released flag just cleared (round end). Drop the stale references rather than
-		-- pinning those player entities until the next round populates the list.
-		for i = 1, #liveHiders do liveHiders[i] = nil end
-	end
+	-- The per-tick living-hider list is gone with the proximity catch it fed. It existed so
+	-- every seeker could scan for hiders in range without each one allocating its own table;
+	-- with the catch moved into the hands SWEP nothing scans, so nothing needs the list and
+	-- no class Think is dispatched at all.
 
 	-- Game time limit check
 	if not self.IsEndOfGame and not self.RoundBased then
@@ -682,6 +647,17 @@ function GM:PlayerSpawn(pl)
 	end
 
 	pl:UnSpectate()
+
+	-- Nobody dies in this gamemode. Being caught is a team change in place (PLAYER:Caught),
+	-- so the only things that could kill a player are the map and themselves -- and a hider
+	-- dying to a ledge is a round they lost to geometry rather than to a seeker.
+	--
+	-- God mode rather than a damage hook because it is the one switch that covers every
+	-- source at once, including the ones a hook cannot see. Where a hazard SHOULD still
+	-- count, it goes through Kill() (see the trigger_hurt handling in sv_map_cleanup),
+	-- which bypasses this deliberately.
+	pl:GodEnable()
+
 	hook.Call("PlayerLoadout", self, pl)
 	hook.Call("PlayerSetModel", self, pl)
 	pl:SetupHands()
@@ -708,24 +684,21 @@ function GM:PlayerLoadout(pl)
 	pl:CheckPlayerClassOnSpawn()
 	pl:OnLoadout()
 
-	-- Bears/infected NEVER get weapons — strip as safety net
-	if pl:Team() == TEAM_SEEK then
-		pl:StripWeapons()
-		pl:StripAmmo()
-		pl:Give("ps_empty_hands")
-		return
-	end
-
-	-- Hiders get exactly what seekers get: nothing but hands.
+	-- Both teams get the same thing: has_hands and nothing else.
 	--
-	-- The infection round armed its victims with an SMG and a shotgun, because it was a
-	-- horde fight and the point was to hold the horde off. Hide and Seek is not a fight.
-	-- A hider who can shoot back does not hide, and a seeker who can be killed is not
-	-- something to run from -- the whole round collapses into a deathmatch that happens to
-	-- start with everyone in a cupboard.
+	-- The infection round this descends from armed its victims with an SMG and a shotgun,
+	-- because it was a horde fight. Hide and Seek is not a fight: a hider who can shoot back
+	-- does not hide, and the whole round collapses into a deathmatch that happens to start
+	-- with everyone in a cupboard.
+	--
+	-- has_hands rather than ps_empty_hands, because the tag lives in the SWEP now. Both are
+	-- invisible in hand, so nothing about the silhouette changes -- which matters when the
+	-- outline is the only thing telling the teams apart. ps_empty_hands stays a shop item;
+	-- a player holding one simply cannot tag, the same trade the reference gamemode makes.
 	pl:StripWeapons()
 	pl:StripAmmo()
-	pl:Give("ps_empty_hands")
+	pl:Give("has_hands")
+	pl:SelectWeapon("has_hands")
 end
 
 function GM:PlayerSetModel(pl)
@@ -745,57 +718,32 @@ end
 function GM:PlayerDeathThink(ply)
 	local t = ply:Team()
 
-	-- Infection respawning: victim -> infected bear at death location
+	-- The conversion branch that used to live here is gone. It caught a dead hider,
+	-- flipped them to the seeker team, respawned them and teleported them back to where
+	-- they fell -- the whole catch mechanic, expressed as a death. PLAYER:Caught does it
+	-- directly now and nobody dies, so this hook never sees a catch.
+	--
+	-- Death is still possible even with god mode on, because Kill() bypasses it: a map
+	-- hazard that is meant to count, an admin slay, a console `kill`.
+	--
+	-- A dead HIDER has to leave the hider team, whatever killed them. Round end is "nobody
+	-- is hiding", counted over living players on TEAM_HIDE -- so a hider who is dead and
+	-- still on that team is counted as neither hiding nor found, and the round runs to the
+	-- clock with no way to finish it. They convert, which is also the fairer reading: the
+	-- map found you.
 	if t == TEAM_HIDE and self:InRound() and SeekerChosen then
-		COREFW:Dbg("DEATH", "Caught: " .. ply:Nick() .. " -> seeker")
-
-		-- First catch of the round seeks the next one. Recorded here rather than in
-		-- DoPlayerDeath because this is the branch that actually converts someone: a hider
-		-- who dies to a fall during the blind never reaches it, and should not inherit the
-		-- next round's seat for having lost an argument with a ledge.
-		if not IsValid(self.FirstCaught) then
-			self.FirstCaught = ply
-			COREFW:Dbg("ROUND", "First catch of the round: " .. ply:Nick())
-		end
-
-		-- If they were the last hider, their trail goes with them. Left alive it would keep
-		-- drawing off a player who is now a seeker.
-		HAS.KillHiderTrail(ply)
-
-		-- Checked BEFORE the team change, excluding this player: they are still on the
-		-- hider team at this instant and would count themselves as a survivor.
-		self:CheckLastHider(ply)
-
-		-- Store death position for respawn
-		local deathPos = ply._InfectDeathPos
-
+		COREFW:Dbg("ROUND", "Died rather than caught: " .. ply:Nick() .. " -> seeker")
 		ply:SetTeam(TEAM_SEEK)
 		ply:Spawn()
-
-		-- Teleport to death position
-		if deathPos then
-			timer.Simple(0, function()
-				if IsValid(ply) then
-					ply:SetPos(deathPos)
-				end
-			end)
-		end
-
-		-- Notify clients for screen effect
-		net.Start("HAS_Caught")
-			net.WriteEntity(ply)
-		net.Broadcast()
-
+		self:CheckPlayerDeathRoundEnd()
 		return
 	end
 
-	-- Infected bears respawn during infection rounds
-	if t == TEAM_SEEK and self:InRound() and SeekerChosen then
+	if t == TEAM_SEEK and self:InRound() then
 		ply:Spawn(); return
 	end
-	-- Intermission: send dead seekers back to the hider team. Gated on SeekerChosen, which
-	-- stays true until OnPreRoundStart clears it, so this only runs for a round that
-	-- actually got as far as having a seeker.
+
+	-- Intermission: a dead seeker goes back to the hider team for the next round.
 	if t == TEAM_SEEK and not self:InRound() and SeekerChosen then
 		ply:SetTeam(TEAM_HIDE)
 	end
@@ -841,29 +789,13 @@ function GM:DoPlayerDeath(ply, attacker, dmg)
 		end
 	end
 
-	-- Check Last Hider after a hider is caught
+	-- The survival payout and the last-hider check used to live here, because being caught
+	-- WAS a death. They moved to PLAYER:Caught with the mechanic. What reaches this function
+	-- now is a genuine death -- a map hazard, or an admin slay -- which is rare enough that
+	-- the round check below handles it rather than a branch of its own.
 	if SeekerChosen and ply:Team() == TEAM_HIDE then
-		-- Award partial survival points
-		if ply._HiddenSince and ply.PS_GivePoints then
-			local survived = CurTime() - ply._HiddenSince
-			-- Time only. The per-kill term is gone with the guns: there is nothing for a
-			-- hider to kill, so it could only ever have added zero.
-			local timePts = math.floor(survived * (HASCFG.SurvivorPointsPerSec or 1))
-			if timePts > 0 then
-				ply:PS_GivePoints(timePts)
-				ply:PS_Notify("Stayed hidden " .. math.floor(survived) .. "s! +" .. timePts .. " points")
-			end
-		end
 		ply._HiddenSince = nil
-
-		-- Immediate check excluding the dying player
 		self:CheckLastHider(ply)
-
-		-- Delayed backup, for edge cases where the death has not fully processed yet
-		-- (admin slay is the usual one).
-		timer.Simple(0.3, function()
-			if GAMEMODE then GAMEMODE:CheckLastHider() end
-		end)
 	end
 
 	if self.EnableFreezeCam and IsValid(attacker) and attacker ~= ply then

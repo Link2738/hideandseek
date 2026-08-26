@@ -102,6 +102,10 @@ HASCFG.FirstCaughtSeeks  = true    -- the round's first catch seeks the next rou
 -- silently pinned seekers to hider run speed.
 HASCFG.SeekerCatchDelay = 3       -- seconds before a newly-caught seeker can catch
 
+-- How close a seeker must be for a click to land. Aimed, not proximity: the trace can
+-- report a hit well beyond arm's reach, so this is what actually bounds the tag.
+HASCFG.ClickRange = 100
+
 -- Last hider. A trail and nothing else: see GM:CheckLastHider for why the HP, speed,
 -- regen and through-wall reveal that used to come with this are gone.
 HASCFG.LastHiderBonus      = 400            -- bonus points for surviving to the buzzer as the last one
