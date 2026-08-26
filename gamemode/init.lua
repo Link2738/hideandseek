@@ -836,11 +836,6 @@ local FALL_WINDED = 650   -- above this, it costs stamina as well
 local FALL_JUMP   = 85    -- jump power while limping
 
 function GM:GetFallDamage(ply, speed)
-	-- Per-map opt-out. Kept because it matters MORE now than it did: it used to switch off
-	-- health damage, and it now switches off the limp and the stamina hit -- which is the
-	-- setting a map built around dropping off things actually wants.
-	if HASCFG.SuppressFallDamage then return 0 end
-
 	-- Not during the hiding window: the seeker is blind and stationary, and hiders dropping
 	-- into position should not be limping before anyone is even looking for them.
 	if not self:InRound() or HAS.SeekerBlind() then return 0 end
