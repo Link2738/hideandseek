@@ -73,6 +73,7 @@ include("sv_rounds.lua")      -- round state globals + seeker pick + last-hider 
 include("sv_spectator.lua")    -- spectator system + BearSpectatorFix hook
 include("sv_deathnotice.lua")  -- GM:PlayerDeath net death notices
 include("sv_weapons.lua")      -- weapon pickup rules + whitelist
+include("sv_movement.lua")     -- owner-tunable jump / step / air / gravity
 include("sv_commands.lua")     -- ULX admin commands
 
 COREFW:Dbg("INIT", "init.lua loaded, setting up network strings")

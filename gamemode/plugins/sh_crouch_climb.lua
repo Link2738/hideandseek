@@ -1,7 +1,7 @@
 --[[
 	sh_crouch_climb.lua
 	Two movement helpers:
-	  1. StepSize — lets players walk over ledges taller than default 18u
+	  1. StepSize and air control — MOVED to sv_movement.lua, see below
 	  2. Crouch slope climb — when crouching into a steep slope (>46°),
 	     nudge the player up+forward so they can inch over it.
 
@@ -10,19 +10,16 @@
 ]]
 
 -- =========================================================================
--- 1. STEP SIZE + AIR ACCELERATION  (server-only)
+-- 1. STEP SIZE + AIR ACCELERATION  --  MOVED
+--
+-- These lived here and read HASCFG at spawn and at InitPostEntity. They are owner-tunable
+-- in game now, so sv_movement.lua owns them: it holds the live values, applies them to
+-- everyone on change, and persists them. HASCFG is still the shipped fallback for a server
+-- that has never opened the panel.
+--
+-- Leaving a copy here would have meant two writers for one setting, with the winner
+-- decided by hook order.
 -- =========================================================================
-if SERVER then
-	hook.Add("InitPostEntity", "BearHuntMovementCVars", function()
-		game.ConsoleCommand("sv_airaccelerate " .. (HASCFG.AirAccelerate or 800) .. "\n")
-		game.ConsoleCommand("sv_gravity "        .. (HASCFG.Gravity        or 525) .. "\n")
-		print("[BearHunt] sv_airaccelerate=" .. (HASCFG.AirAccelerate or 800) .. " sv_gravity=" .. (HASCFG.Gravity or 525))
-	end)
-
-	hook.Add("PlayerSpawn", "BearHuntApplyStepSize", function(ply)
-		ply:SetStepSize(HASCFG.StepSize or 24)
-	end)
-end
 
 -- =========================================================================
 -- 2. SLOPE CLIMB  (shared — predicted on both client and server)

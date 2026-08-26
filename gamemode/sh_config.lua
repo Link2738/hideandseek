@@ -33,9 +33,15 @@ HASCFG.GameLength        = 40      -- total game length (minutes)
 HASCFG.DefaultModel = "models/gemboi/pokemon/zinnia/zinnia.mdl"
 
 -- Movement
-HASCFG.StepSize                  = 48    -- engine step-up height (default 18); higher = easier to walk over ledges/rough geo
-HASCFG.AirAccelerate             = 500    -- sv_airaccelerate (default 10); 800 = proper surf feel
-HASCFG.Gravity                   = 525    -- sv_gravity (default 600); lower = stay on ramps longer
+-- SHIPPED FALLBACKS ONLY. These four -- with JumpPower below -- are owner-tunable in game
+-- via `has_movement`, and a saved setting overrides whatever is written here. They live in
+-- the panel because they cannot be chosen by reading: you have to stand in the map and move
+-- around while changing them, which editing this file and restarting is not.
+--
+-- What you set here is what a server sees before anyone has ever opened the panel.
+HASCFG.StepSize                  = 48    -- engine step-up height (default 18); higher = easier to walk over ledges
+HASCFG.AirAccelerate             = 500    -- sv_airaccelerate (default 10); high = free mid-air steering
+HASCFG.Gravity                   = 525    -- sv_gravity (default 600); lower = longer jumps, more air time
 
 -- Physics
 HASCFG.RealisticFallDamage = false
@@ -66,15 +72,30 @@ HASCFG.PlayerCollision = false
 HASCFG.PlayerPushApart = false
 HASCFG.SpectateOnlyOwnTeam = true
 
--- Player speeds. Kept per team on purpose: appearance is shared between the two, but a
--- seeker moving differently from a hider is the point.
-HASCFG.HiderSpeed       = 240
-HASCFG.HiderRunSpeed    = 300
-HASCFG.HiderDuckSpeed   = 0.2
+-- Player speeds, taken from light_hide_and_seek.
+--
+-- The walk numbers matter more than they look. Stamina does not clamp speed -- it strips
+-- IN_SPEED, so running out drops you to WALK speed, which makes walk speed the entire cost
+-- of exhaustion. At the old 240 walk against 300 run that cost was 20% and stamina was
+-- close to cosmetic; at 190 against 320 it is 41% and stamina is a resource you spend.
+--
+-- Slower walking also makes sneaking a decision. At 240 there was almost no reason to ever
+-- stop sprinting.
+--
+-- The seeker advantage is +40 run rather than the +20 it briefly was. Worth remembering it
+-- was +0 until recently -- a second config key was overwriting the class field -- so no
+-- round has ever been played where seekers were meaningfully faster.
+HASCFG.HiderSpeed       = 190
+HASCFG.HiderRunSpeed    = 320
+HASCFG.HiderDuckSpeed   = 0.4
+HASCFG.SeekerWalkSpeed  = 200
+HASCFG.SeekerRunSpeed   = 360
+HASCFG.SeekerDuckSpeed  = 0.4
+
+-- Jump and step live here as the SHIPPED values only. Both are owner-tunable in game and
+-- an owner setting overrides what is written here -- see sv_movement.lua. These are the
+-- fallback for a server that has never touched the panel.
 HASCFG.JumpPower        = 250
-HASCFG.SeekerWalkSpeed  = 240
-HASCFG.SeekerRunSpeed   = 320
-HASCFG.SeekerDuckSpeed  = 0.2
 
 -- Taunts
 HASCFG.Taunts     = true
