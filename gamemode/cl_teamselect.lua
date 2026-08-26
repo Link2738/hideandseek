@@ -134,7 +134,7 @@ function GM:ShowTeam()
 	if IsValid(ply) then
 		-- Prevent bears from switching teams
 		if ply:Team() == TEAM_SEEK then
-			chat.AddText(Color(255, 100, 100), "[Team] ", Color(255, 255, 255), "Bears cannot switch teams!")
+			chat.AddText(Color(255, 100, 100), "[Team] ", Color(255, 255, 255), "Seekers cannot switch teams!")
 			return
 		end
 	end

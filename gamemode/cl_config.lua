@@ -248,7 +248,7 @@ function HASClientCFG.Load()
 
 	local ok, tbl = pcall(util.JSONToTable, raw)
 	if not (ok and istable(tbl)) then
-		ErrorNoHalt("[BearHunt] Could not parse " .. DATA_PATH .. ", using defaults.\n")
+		ErrorNoHalt("[HAS] Could not parse " .. DATA_PATH .. ", using defaults.\n")
 		return
 	end
 

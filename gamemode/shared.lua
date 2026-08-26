@@ -438,6 +438,22 @@ function HAS.SeekerBlind()
 	return endTime > 0 and CurTime() < endTime
 end
 
+-- Is a seeker loose and hunting right now?
+--
+-- Derived, like SeekerBlind, rather than mirrored from a net message. There WAS a mirror --
+-- HAS.SeekerChosen, set by the HAS_SeekerState handler -- and it was observed sitting false
+-- on a client for a whole round while a seeker was plainly active, which silently hid the
+-- survivor counter and froze the round badge. Both read the mirror.
+--
+-- Rather than chase why one broadcast went astray, the readers now compute the answer from
+-- networked globals that cannot desync: the round is live, and the hiding window is over.
+-- A net message is the right tool for an EVENT (the flash and the sound when the seeker is
+-- picked, which HAS_SeekerState still drives) and the wrong tool for STATE, because a
+-- message missed once is wrong until the next one.
+function HAS.SeekerLoose()
+	return GetGlobalBool("InRound", false) and not HAS.SeekerBlind()
+end
+
 -- Seconds of blind left, for the countdown on the HUD. Never negative.
 function HAS.BlindTimeLeft()
 	local endTime = GetGlobalFloat("BlindEndTime", 0)

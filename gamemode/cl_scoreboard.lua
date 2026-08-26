@@ -233,8 +233,11 @@ local function AddTeamBlock(parent, teamid, w)
 		draw.SimpleText(tn .. "  (" .. #plys .. ")", "BearSB_Team", 12, ph / 2, col_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 
 		-- Column headers
-		draw.SimpleText("Kills",  "BearSB_Info", pw - 160, ph / 2, col_lightgrey, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-		draw.SimpleText("Deaths", "BearSB_Info", pw - 100, ph / 2, col_lightgrey, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		-- Frags and deaths, in this gamemode's terms: a frag is a hider you caught, a death
+		-- is a round you were caught in. Nobody kills anybody here, and a column headed
+		-- "Kills" invites players to read the scoreboard as a deathmatch ladder.
+		draw.SimpleText("Caught", "BearSB_Info", pw - 160, ph / 2, col_lightgrey, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText("Found",  "BearSB_Info", pw - 100, ph / 2, col_lightgrey, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		draw.SimpleText("Ping",   "BearSB_Info", pw - 36,  ph / 2, col_lightgrey, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
 

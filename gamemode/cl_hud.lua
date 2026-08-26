@@ -32,7 +32,6 @@ local col_dimmed      = Color(115, 115, 115, 255)
 -- ============================================================================
 
 HAS = HAS or {}
-HAS.SeekerChosen = false
 
 -- ============================================================================
 -- LERPED VALUES – smooths HUD bar animations
@@ -188,20 +187,23 @@ local function BearHUDPaint()
 		draw.SimpleText(timeStr, "BearHUD_Timer", sw / 2, barY + barH / 2, tClr, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
 
-	-- Right: Infection / Normal badge
-	if HAS.SeekerChosen then
-		-- Pulsing red text for infection
+	-- Right: phase badge.
+	--
+	-- Was "INFECTION" / "Normal", naming a round type that no longer exists -- there is one
+	-- round type now, so a badge distinguishing it from the other one had nothing to say.
+	-- What is actually worth a word in that corner is which half of the round you are in.
+	if HAS.SeekerLoose() then
 		local pulse = math.abs(math.sin(CurTime() * 3)) * 55 + 200
-		draw.SimpleText("INFECTION", "BearHUD_Small", barX + barW - 14, barY + barH / 2, Color(pulse, 40, 40, 255), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		draw.SimpleText("SEEKING", "BearHUD_Small", barX + barW - 14, barY + barH / 2, Color(pulse, 40, 40, 255), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 	else
-		draw.SimpleText("Normal", "BearHUD_Small", barX + barW - 14, barY + barH / 2, col_normal, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+		draw.SimpleText("HIDING", "BearHUD_Small", barX + barW - 14, barY + barH / 2, col_normal, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 	end
 
 	-- ----------------------------------------------------------------
-	-- TOP-CENTER: Survivor count during infection
+	-- TOP-CENTER: how many are still hidden
 	-- ----------------------------------------------------------------
-	if HAS.SeekerChosen and alive then
-		-- FIX: Cache survivor count — was calling team.GetPlayers() (new table) every frame.
+	if HAS.SeekerLoose() and alive then
+		-- Cached: this was calling team.GetPlayers() (a new table) every frame.
 		-- Now updates at most every 0.5s.
 		local now = CurTime()
 		if not HAS._cachedSurvivors or not HAS._cachedSurvivorsTime or now - HAS._cachedSurvivorsTime > 0.5 then
@@ -212,22 +214,22 @@ local function BearHUDPaint()
 			HAS._cachedSurvivors = count
 			HAS._cachedSurvivorsTime = now
 		end
-		local survivors = HAS._cachedSurvivors or 0
+		local hidden = HAS._cachedSurvivors or 0
 
 		local scW, scH = 280, 42
 		local scX = sw / 2 - scW / 2
 		local scY = 20
 
-		-- Pulse when low survivors
-		local urgency = survivors <= 3 and math.abs(math.sin(CurTime() * 4)) * 0.4 + 0.6 or 1
+		-- Pulse when few are left
+		local urgency = hidden <= 3 and math.abs(math.sin(CurTime() * 4)) * 0.4 + 0.6 or 1
 		local bgAlpha = math.floor(200 * urgency)
-		local borderClr = survivors <= 1 and Color(231, 76, 60, bgAlpha) or survivors <= 3 and Color(241, 196, 15, bgAlpha) or Color(52, 152, 219, bgAlpha)
+		local borderClr = hidden <= 1 and Color(231, 76, 60, bgAlpha) or hidden <= 3 and Color(241, 196, 15, bgAlpha) or Color(52, 152, 219, bgAlpha)
 
 		draw.RoundedBox(8, scX, scY, scW, scH, Color(10, 10, 18, bgAlpha))
 		draw.RoundedBox(8, scX, scY, scW, 2, borderClr)
 
-		local txt = survivors .. " Survivor" .. (survivors ~= 1 and "s" or "") .. " Remaining"
-		local txtClr = survivors <= 1 and Color(231, 76, 60, 255) or survivors <= 3 and Color(241, 196, 15, 255) or Color(255, 255, 255, 255)
+		local txt = hidden .. (hidden == 1 and " Hider Left" or " Hiders Left")
+		local txtClr = hidden <= 1 and Color(231, 76, 60, 255) or hidden <= 3 and Color(241, 196, 15, 255) or Color(255, 255, 255, 255)
 		draw.SimpleText(txt, "BearHUD_Small", sw / 2, scY + scH / 2, txtClr, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	end
 

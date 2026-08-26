@@ -72,7 +72,7 @@ local function BuildAuraPreview(parent, w, h)
 	end
 
 	root._mode = "outline"
-	root._team = "bear"
+	root._team = "seeker"
 
 	-- Own scratch. The colour functions write into whatever they are handed, and the live
 	-- aura groups have their own — sharing one with them would let the preview and the world

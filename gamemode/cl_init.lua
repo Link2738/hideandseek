@@ -228,8 +228,8 @@ function GM:AddDeathNotice(victim, inflictor, attacker)
 		return "Unknown"
 	end
 
-	-- Infection round: custom "infected by" message
-	if HAS and HAS.SeekerChosen and IsValid(attacker) and attacker:IsPlayer()
+	-- Caught by another player: "was found by", rather than the generic weapon kill line.
+	if HAS.SeekerLoose() and IsValid(attacker) and attacker:IsPlayer()
 		and IsValid(victim) and victim:IsPlayer()
 		and (attacker:Team() == TEAM_SEEK)
 		and (inflictor == "" or inflictor == "worldspawn") then
@@ -238,7 +238,7 @@ function GM:AddDeathNotice(victim, inflictor, attacker)
 			local vc = team.GetColor(TEAM_HIDE)
 			local ic = Color(180, 40, 40, 255)
 			draw.SimpleText(Name(victim), "BearHUD_Death", 5, h/2, vc, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-			draw.SimpleText("was infected by", "BearHUD_Death", 160, h/2, ic, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+			draw.SimpleText("was found by", "BearHUD_Death", 160, h/2, ic, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 			draw.SimpleText(Name(attacker), "BearHUD_Death", w-5, h/2, Color(231, 76, 60, 255), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 		end
 		g_DeathNotify:AddItem(pnl)
@@ -661,7 +661,7 @@ local function CollectAuraGroups()
 
 	local myTeam = me:Team()
 	local now = CurTime()
-	local seekerOut = HAS and HAS.SeekerChosen
+	local seekerOut = HAS.SeekerLoose()
 	local isSeeker = (myTeam == TEAM_SEEK)
 
 	-- The outline is not decoration in this gamemode. Both teams wear the same models, so
@@ -961,27 +961,26 @@ local LastHiderFlashAlpha = 0
 local LastHiderName = nil
 local LastHiderShowTime = 0
 
--- Infection round start — dramatic red flash
+-- The seeker has been picked. An EVENT -- a flash and a sound, once.
+--
+-- This used to also set HAS.SeekerChosen, which the HUD and the aura then read as state.
+-- That was the wrong shape: a message missed once leaves the flag wrong until the next
+-- round, and it was seen doing exactly that. State is derived now (HAS.SeekerLoose), and
+-- this handler does only what a net message is good at.
 net.Receive("HAS_SeekerState", function()
-	local seekerOut = net.ReadBool()
-	HAS = HAS or {}
-	HAS.SeekerChosen = seekerOut
-
-	if seekerOut then
+	if net.ReadBool() then
 		CatchFlashAlpha = 200
 		surface.PlaySound("ambient/alarms/warningbell1.wav")
 	end
 end)
 
--- Player converted to infected — quick red pulse
+-- Somebody was caught — a red pulse, loudest for the person it happened to.
 net.Receive("HAS_Caught", function()
 	local ply = net.ReadEntity()
 	if IsValid(ply) and ply == LocalPlayer() then
-		-- We got infected — big red flash
 		CatchFlashAlpha = 255
 		surface.PlaySound("npc/zombie/zombie_pain1.wav")
 	else
-		-- Someone else got infected — small pulse
 		CatchFlashAlpha = math.max(CatchFlashAlpha, 80)
 	end
 end)
