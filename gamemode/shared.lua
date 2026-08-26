@@ -232,8 +232,11 @@ end
 function meta:GetPlayerClass()
 	local c = player_class.Get(self:GetPlayerClassName())
 	if c and c.DisplayName then return c end
-	c = player_class.Get(self:Team())
-	if c and c.DisplayName then return c end
+
+	-- The middle branch here used to be player_class.Get(self:Team()) -- a team NUMBER
+	-- handed to a lookup keyed by class NAME. ClassTables[2] has never existed, so it
+	-- returned an empty table every time and fell straight through to Default. It read like
+	-- a per-team fallback and was nothing of the kind. Inherited from Fretta.
 	return player_class.Get("Default")
 end
 
@@ -423,7 +426,7 @@ include("sh_lang.lua")
 -- ============================================================================
 
 HAS = HAS or {}
-HAS.IsSeekerLoose = false
+HAS.SeekerReleased = false
 
 -- Is the round's seeker currently blind?
 --

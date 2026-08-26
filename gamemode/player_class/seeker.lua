@@ -32,9 +32,16 @@ CLASS.FullRotation      = false
 function CLASS:OnSpawn(pl)
 	if not IsValid(pl) then return end
 
-	pl:SetMaxHealth(HASCFG.SeekerHP or 100)
-	pl:SetHealth(HASCFG.SeekerHP or 100)
-	pl:SetRunSpeed(HASCFG.SeekerSpeed or HASCFG.SeekerRunSpeed)
+	-- No SetRunSpeed / SetHealth here any more. They came from Bear Hunt, where converts and
+	-- drawn bears were different kinds of bear with different numbers, so the class fields
+	-- above were a default this branch deliberately overrode.
+	--
+	-- With one kind of seeker that stopped being an override and became a conflict, and the
+	-- wrong side was winning: meta:OnSpawn applies CLASS.RunSpeed (SeekerRunSpeed, 320) and
+	-- then calls this, which set it back to SeekerSpeed (300). Hiders run at 300 too, so
+	-- seekers had exactly no speed advantage and could not catch anybody who simply ran.
+	--
+	-- The class fields at the top are the single source now.
 	pl:SetCustomCollisionCheck(true)
 
 	-- Every seeker gets the same grace period before they can catch, the round's first
@@ -57,7 +64,7 @@ local CATCH_RANGE_SQR = 65 * 65
 -- no longer allocates or rescans per bear. DistToSqr avoids a square root per check.
 function CLASS:Think(pl, liveHiders)
 	if not SERVER then return end
-	if not HAS.IsSeekerLoose then return end
+	if not HAS.SeekerReleased then return end
 	-- Removed: `if not GetGlobalFloat("RoundEndTime") then return end`. The value was
 	-- fetched per bear per tick, tested for nil, and never used — and GetGlobalFloat with
 	-- no default returns 0 rather than nil when unset, so the guard could never fire

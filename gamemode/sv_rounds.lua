@@ -102,11 +102,11 @@ function ChooseSeeker()
 
 	-- Not loose until they can see. The catch Think is gated on this, so raising it now
 	-- would let a blind seeker catch anyone who walked into them.
-	HAS.IsSeekerLoose = false
+	HAS.SeekerReleased = false
 
 	timer.Create("HAS_Unblind", blind, 1, function()
 		if not (GAMEMODE and GAMEMODE:InRound()) then return end
-		HAS.IsSeekerLoose = true
+		HAS.SeekerReleased = true
 
 		for _, p in ipairs(team.GetPlayers(TEAM_SEEK)) do
 			if IsValid(p) then p:EmitSound("npc/roller/mine/rmine_blip3.wav", 90, 100) end

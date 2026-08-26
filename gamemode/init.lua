@@ -370,7 +370,7 @@ function GM:OnPreRoundStart(num)
 	UTIL_FreezeAllPlayers()
 
 	COREFW:Dbg("ROUND", "All players stripped/spawned/frozen")
-	HAS.IsSeekerLoose = false
+	HAS.SeekerReleased = false
 
 	hook.Call("OnPreRoundStart", nil, num)
 	BroadcastLua("hook.Call('OnPreRoundStart', nil, " .. num .. ")")
@@ -389,7 +389,7 @@ function GM:OnRoundStart(num)
 end
 
 function GM:OnRoundEnd(num)
-	HAS.IsSeekerLoose = false  -- explicit false, not nil (prevents nil-comparison edge cases)
+	HAS.SeekerReleased = false  -- explicit false, not nil (prevents nil-comparison edge cases)
 	timer.Remove("HAS_Unblind")
 	timer.Remove("HAS_AFKCheck")
 	-- Zero rather than left at the last round's value, so nothing between rounds reads a
@@ -545,12 +545,12 @@ function GM:Think()
 	-- 28 bears that was ~28 allocations and 100+ distance checks every tick.
 	--
 	-- Gated on the same condition the consumer uses. CLASS:Think bails immediately unless
-	-- HAS.IsSeekerLoose is set, which covers every pre-release tick of every round — the
+	-- HAS.SeekerReleased is set, which covers every pre-release tick of every round — the
 	-- list was being built and trimmed for a reader that had already returned.
 	local liveHiders = HAS._HiderScratch or {}
 	HAS._HiderScratch = liveHiders
 
-	if HAS.IsSeekerLoose then
+	if HAS.SeekerReleased then
 		local n = 0
 		for i = 1, #plys do
 			local p = plys[i]

@@ -960,6 +960,28 @@ end)
 --
 -- Deliberately does NOT return true to suppress the engine's draw: that would also stop
 -- PostPlayerDraw firing, which is where the pointshop renders accessories.
+-- Per-player diagnostic. `has_aura_dump` in the client console prints, for every player,
+-- every input the outline depends on -- so "some are outlined and some are not" stops being
+-- a thing to reason about and becomes a table to read.
+--
+-- Exists because this bug survived three rounds of reading the code and guessing. Each of
+-- the fields below was, at some point, the thing I was sure it must be.
+concommand.Add("has_aura_dump", function()
+	local me = LocalPlayer()
+	local vp = auraViewPos or me:EyePos()
+	MsgN(string.format("aura: active=%s seekersVis=%d loose=%s blind=%s range=%d",
+		tostring(auraActive), aura.nSeekV or -1,
+		tostring(HAS.SeekerLoose()), tostring(HAS.SeekerBlind()),
+		HASClientCFG.OutlineMaxRange or -1))
+	MsgN(string.format("%-22s %-5s %-5s %-8s %-7s %s", "name", "team", "alive", "dist", "inList", "model"))
+	for _, p in ipairs(player.GetAll()) do
+		MsgN(string.format("%-22s %-5d %-5s %-8d %-7s %s",
+			string.sub(p:Nick(), 1, 22), p:Team(), tostring(p:Alive()),
+			math.floor(vp:Distance(p:GetPos())),
+			tostring(outlineColour[p] ~= nil), p:GetModel()))
+	end
+end)
+
 hook.Add("PrePlayerDraw", "BearAuraOutline", function(ply)
 	-- DrawModel on a player re-fires this hook. Without the guard it recurses until the
 	-- process runs out of memory.

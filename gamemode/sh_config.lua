@@ -96,8 +96,10 @@ HASCFG.LongTauntPoints   = 10
 -- Round shape
 HASCFG.HideTime          = 20      -- seconds the seeker is blind while everyone hides
 HASCFG.FirstCaughtSeeks  = true    -- the round's first catch seeks the next round
-HASCFG.SeekerHP    = 100     -- seeker health
-HASCFG.SeekerSpeed = 300     -- seeker run speed
+-- Seeker health and speed live on the class (player_class/seeker.lua), not here. There
+-- used to be a second copy of both in this block, left over from Bear Hunt having two kinds
+-- of bear, and the class OnSpawn applied them over the top of the class fields -- which
+-- silently pinned seekers to hider run speed.
 HASCFG.SeekerCatchDelay = 3       -- seconds before a newly-caught seeker can catch
 
 -- Last hider. A trail and nothing else: see GM:CheckLastHider for why the HP, speed,
