@@ -73,8 +73,8 @@ include("sv_rounds.lua")      -- round state globals + seeker pick + last-hider 
 include("sv_spectator.lua")    -- spectator system + BearSpectatorFix hook
 include("sv_deathnotice.lua")  -- GM:PlayerDeath net death notices
 include("sv_weapons.lua")      -- weapon pickup rules + whitelist
-include("sv_movement.lua")     -- owner-tunable jump / step / air / gravity
-AddCSLuaFile("libs/cl_movement.lua")  -- its panel; explicit, see the note in cl_init.lua
+-- sv_movement.lua and libs/cl_movement.lua moved into the PointShop addon, so Bear Hunt gets
+-- the same tool and both gamemodes move the same way. The addon loads and sends them.
 AddCSLuaFile("libs/cl_trail.lua")     -- last-hider trail, drawn per viewer
 include("sv_commands.lua")     -- ULX admin commands
 
@@ -853,7 +853,7 @@ function GM:GetFallDamage(ply, speed)
 		-- Back to the live value, not the config one. Jump power is owner-tunable at
 		-- runtime, so reading HASCFG here would quietly undo a change made in the panel
 		-- every time somebody landed badly.
-		ply:SetJumpPower(HAS.Movement and HAS.Movement.Get("JumpPower") or HASCFG.JumpPower)
+		ply:SetJumpPower(PS.Movement and PS.Movement.Get("JumpPower") or HASCFG.JumpPower)
 	end)
 
 	-- Either way the landing interrupts stamina regen; a bad enough one also spends it.

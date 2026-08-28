@@ -50,8 +50,8 @@ COREFW:Dbg("INIT", "cl_init.lua: cl_teamselect.lua loaded")
 -- Included by name rather than left to the libs/ sweep below. That sweep uses file.Find
 -- against a path that resolves differently on a connected client than on the server, and a
 -- panel that silently does not exist is not worth leaving to it.
-include("libs/cl_movement.lua")
-COREFW:Dbg("INIT", "cl_init.lua: cl_movement.lua loaded")
+-- cl_movement.lua moved into the PointShop addon and is included from there, so Bear Hunt
+-- gets the same panel.
 
 include("libs/cl_trail.lua")
 COREFW:Dbg("INIT", "cl_init.lua: cl_trail.lua loaded")
