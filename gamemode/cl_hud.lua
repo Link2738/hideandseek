@@ -254,8 +254,10 @@ local function BearHUDPaint()
 		end
 
 		if bannerMsg then
-			local bW = math.max(500, #bannerMsg * 14)
-			local bH = 52
+			surface.SetFont("BearHUD_Medium")
+			local tw, th = surface.GetTextSize(bannerMsg)
+			local bW = tw + 48
+			local bH = th + 24
 			local bX = sw / 2 - bW / 2
 			local bY = sh * 0.12
 
@@ -282,7 +284,10 @@ local function BearHUDPaint()
 		end
 
 		if txt and txt ~= "" then
-			local rW, rH = 500, 80
+			surface.SetFont("BearHUD_Result")
+			local tw, th = surface.GetTextSize(txt)
+			local rW = tw + 64
+			local rH = th + 40
 			draw.RoundedBox(12, sw / 2 - rW / 2, sh / 2 - rH / 2, rW, rH, col_bg_dark)
 			draw.SimpleText(txt, "BearHUD_Result", sw / 2, sh / 2, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		end
@@ -313,6 +318,7 @@ local blindBG = Color(0, 0, 0, 255)
 hook.Add("HUDPaint", "BearHUDPaint", function()
 	local me = LocalPlayer()
 	if IsValid(me) and me:Team() == TEAM_SEEK and HAS.SeekerBlind() then
+		HAS._blindOverlay = true
 		local sw, sh = ScrW(), ScrH()
 		surface.SetDrawColor(blindBG)
 		surface.DrawRect(0, 0, sw, sh)
@@ -323,6 +329,7 @@ hook.Add("HUDPaint", "BearHUDPaint", function()
 			sw / 2, sh / 2 + 6, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		return
 	end
+	HAS._blindOverlay = false
 
 	BearHUDPaint()
 end)

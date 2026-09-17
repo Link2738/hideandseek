@@ -245,11 +245,22 @@ function PLAYER:Caught(seeker)
 		local survived = CurTime() - self._HiddenSince
 		local timePts = math.floor(survived * (HASCFG.SurvivorPointsPerSec or 1))
 		if timePts > 0 then
+			local trailMsg = ""
+			if TrailRisk and HASCFG.TrailRiskReward then
+				TrailRisk.Finalize(self)
+				local mult = TrailRisk.GetMultiplier(self, HASCFG)
+				if mult > 1.0 then
+					local bonus = math.floor(timePts * mult) - timePts
+					timePts = timePts + bonus
+					trailMsg = string.format(" (Trail bonus: x%.2f!)", mult)
+				end
+			end
 			self:PS_GivePoints(timePts)
-			self:PS_Notify("Stayed hidden " .. math.floor(survived) .. "s! +" .. timePts .. " points")
+			self:PS_Notify("Stayed hidden " .. math.floor(survived) .. "s! +" .. timePts .. " points" .. trailMsg)
 		end
 	end
 	self._HiddenSince = nil
+	self._TrailRisk = nil
 
 	self:SetTeam(TEAM_SEEK)
 

@@ -22,52 +22,51 @@ MapVoteCFG.Maps = {
 -- Map size categories (for player count filtering)
 -- Small maps: shown when 2-10 players online
 MapVoteCFG.SmallMaps = {
-	"gm_rayman2_fairyglade_a6",
+	"gb_rayman2_fairyglade",
 	"gm_chinese_v1",
-	"gm_parallax",
-	"ph_construction_site",
-	"ttt_forest_final",
-	"gm_arena_submerge",
+	"gb_parallax",
+	"gb_construction_site",
+	"gb_forest_final",
 	"gm_grenze_mall",
-	"gm_defocus",
+	"gb_defocus",
 	-- Add your small maps here
 }
 
 -- Medium maps: shown when 11-30 players online
 MapVoteCFG.MediumMaps = {
-	"ttt_kakariko_v4a",
-	"gm_lasertag_arena",
-	"gm_parallax",
-	"gm_phantasmagoria",
-	"pvb_fort_sunny",
-	"ttt_cipher",
-	"zs_castle_keep_snowy",
-	"gm_surge",
+	"gb_kakariko_",
+	"gb_lasertag_arena",
+	"gb_parallax",
+	"gb_phantasmagoria",
+	"gb_fort_sunny",
+	"gb_cipher",
+	"gb_castle_keep_snowy",
+	"gb_surge",
 	"ph_festive_mansion",
-	"ttt_grovestreet_a13",
-	"zs_castle_keep_snowy",
-	"hs_underground_lab",
+	"gb_grovestreet",
+	"gb_castle_keep_snowy",
+	"gb_underground_lab",
 	"gm_grenze_mall",
-	"cs_parkhouse",
+	"gb_parkhouse",
 	"ttt_rooftops_2016",
-	"mu_springbreak",
-	"ttt_museum_heist_v6",
-	"ttt_waterworld_remastered_2020",
-	"ttt_island_2013",
-	"ttt_oldruins",
-	"ttt_simpsons_b2",
+	"gb_springbreak",
+	"gb_museum_heist",
+	"gb_waterworld_remastered_2020",
+	"gb_island_2013",
+	"gb_oldruins",
+	"gb_simpsons",
 	-- Add your medium maps here
 }
 
 -- Large maps: shown when 11+ players online
 MapVoteCFG.LargeMaps = {
-	"gm_dissonance",
-	"zm_neko_athletic_park_v2",
-	"gm_briocolage",
-	"gm_triphouse",
-	"ttt_dolls",
-	"ttt_krustycrab",
-	"dm_supermarioworld",
+	"gb_dissonance",
+	"gb_neko_athletic_park",
+	"gb_briocolage",
+	"gb_triphouse",
+	"gb_dolls",
+	"gb_krusty_krab_large",
+	"gb_supermarioworld",
 	-- Add your large maps here
 }
 

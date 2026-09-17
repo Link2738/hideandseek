@@ -469,8 +469,17 @@ function GM:RoundTimerEnd()
 			if LastHiderCalled then pts = pts + (HASCFG.LastHiderBonus or 200) end
 
 			if ply.PS_GivePoints then
+				local trailMsg = ""
+				if TrailRisk and HASCFG.TrailRiskReward then
+					local mult = TrailRisk.GetMultiplier(ply, HASCFG)
+					if mult > 1.0 then
+						local bonus = math.floor(pts * mult) - pts
+						pts = pts + bonus
+						trailMsg = string.format(" (Trail bonus: x%.2f!)", mult)
+					end
+				end
 				ply:PS_GivePoints(pts)
-				ply:PS_Notify("You stayed hidden! +" .. pts .. " points")
+				ply:PS_Notify("You stayed hidden! +" .. pts .. " points" .. trailMsg)
 			end
 		end
 	end

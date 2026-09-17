@@ -30,7 +30,7 @@ HASCFG.GameLength        = 40      -- total game length (minutes)
 -- Zinnia was Bear Hunt's victim model, which makes it the right one to inherit: it is the
 -- body most players there already associate with "running and hiding" rather than "hunting",
 -- and now that a caught player keeps their model, the seeker wears it too.
-HASCFG.DefaultModel = "models/gemboi/pokemon/zinnia/zinnia.mdl"
+HASCFG.DefaultModel = "models/gemboi/alterno/zinnia/zinnia.mdl"
 
 -- Movement
 -- SHIPPED FALLBACKS ONLY. These four -- with JumpPower below -- are owner-tunable in game
@@ -138,6 +138,14 @@ HASCFG.EndgameReveal = false
 -- Survivor rewards: points for staying hidden
 HASCFG.SurvivorPointsPerSec   = 1       -- points per second spent hidden
 HASCFG.SurvivorFullRoundBonus = 300     -- bonus for lasting the whole round
+
+-- Trail risk/reward: bonus points for wearing a trail (makes you easier to spot)
+HASCFG.TrailRiskReward          = true
+HASCFG.TrailMinTimeForBonus     = 30      -- seconds with trail before any bonus applies
+HASCFG.TrailFullRoundMultiplier = 2.0     -- multiplier when trail worn the entire round
+HASCFG.TrailMultiplierTiers     = { {1, 1.15}, {2, 1.30}, {3, 1.50}, {4, 1.75} }
+HASCFG.TrailTauntBonusShort     = 10      -- extra taunt points (short) when wearing a trail
+HASCFG.TrailTauntBonusLong      = 15      -- extra taunt points (long) when wearing a trail
 
 
 -- Weapon whitelist: SWEPs that bypass pickup restrictions (e.g. pointshop items)

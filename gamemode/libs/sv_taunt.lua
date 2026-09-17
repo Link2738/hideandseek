@@ -100,8 +100,13 @@ function meta:BearTauntTimer(duration)
     local isShort = duration < 20
     if HASCFG.TauntPoints and self.PS_GivePoints then
         local pts = isShort and (HASCFG.ShortTauntPoints or 5) or (HASCFG.LongTauntPoints or 10)
+        local trailMsg = ""
+        if HASCFG.TrailRiskReward and TrailRisk and TrailRisk.HasTrailEquipped(self) then
+            pts = pts + (isShort and (HASCFG.TrailTauntBonusShort or 10) or (HASCFG.TrailTauntBonusLong or 15))
+            trailMsg = " (Trail bonus!)"
+        end
         self:PS_GivePoints(pts)
-        self:PS_Notify("You get " .. pts .. " " .. (PS and PS.Config and PS.Config.PointsName or "Points") .. " for taunting!")
+        self:PS_Notify("You get " .. pts .. " " .. (PS and PS.Config and PS.Config.PointsName or "Points") .. " for taunting!" .. trailMsg)
     end
 
     if self:IsVIPorAdmin() then

@@ -268,6 +268,7 @@ local function BuildScoreboard()
 	ScorePanel:SetKeyboardInputEnabled(false)
 
 	ScorePanel.Paint = function(_, w, h)
+		if HAS._blindOverlay then return end
 		draw.RoundedBox(0, 0, 0, w, h, col_dim)
 	end
 
