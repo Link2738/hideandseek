@@ -267,8 +267,20 @@ local function BuildScoreboard()
 	ScorePanel:MakePopup()
 	ScorePanel:SetKeyboardInputEnabled(false)
 
+	-- A blind seeker gets solid black behind the card, not the dim.
+	--
+	-- Checked here from the round state itself, not from the HUD's flag. The HUD is what
+	-- normally draws the black screen; if it ever stops drawing while the board is open (it
+	-- did -- HUDShouldDraw turned it off), its flag goes stale and the board was the only
+	-- thing left on screen, with the map visible behind it. Painting black here means the
+	-- scoreboard can never be the hole in the blind, whatever the HUD is doing.
 	ScorePanel.Paint = function(_, w, h)
-		if HAS._blindOverlay then return end
+		local me = LocalPlayer()
+		if IsValid(me) and me:Team() == TEAM_SEEK and HAS.SeekerBlind() then
+			surface.SetDrawColor(0, 0, 0, 255)
+			surface.DrawRect(0, 0, w, h)
+			return
+		end
 		draw.RoundedBox(0, 0, 0, w, h, col_dim)
 	end
 

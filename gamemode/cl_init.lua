@@ -126,7 +126,11 @@ local hideElements = {
 }
 
 function GM:HUDShouldDraw(name)
-	if self.ScoreboardVisible then return false end
+	-- CHudGMod stays on while the scoreboard is open: it is what runs HUDPaint, and HUDPaint
+	-- draws the blind seeker's black screen. Turning it off with everything else stopped the
+	-- black screen the moment a blind seeker opened the scoreboard, and they could see the
+	-- map behind it. The rest of the HUD still hides; HUDPaint skips it while the board is up.
+	if self.ScoreboardVisible then return name == "CHudGMod" end
 	if hideElements[name] then return false end
 	if name == "CHudDamageIndicator" and not LocalPlayer():Alive() then return false end
 	return true

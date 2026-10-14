@@ -107,7 +107,7 @@ function ChooseSeeker()
 	local blind = HASCFG.HideTime or 12
 	SetGlobalFloat("BlindEndTime", CurTime() + blind)
 
-	PS_BroadcastAnnouncement("ann.seeker_chosen", seeker:Nick(), blind)
+	HAS.Announce("seeker_chosen", seeker:Nick(), blind)
 	net.Start("HAS_SeekerState") net.WriteBool(true) net.Broadcast()
 
 	-- Not loose until they can see. The catch Think is gated on this, so raising it now
@@ -121,7 +121,7 @@ function ChooseSeeker()
 		for _, p in ipairs(team.GetPlayers(TEAM_SEEK)) do
 			if IsValid(p) then p:EmitSound("coach/coach_attack_here.wav", 90, 100) end
 		end
-		PS_BroadcastAnnouncement("ann.seeker_can_see")
+		HAS.Announce("seeker_can_see")
 
 		StartAFKWatch(seeker)
 
@@ -195,7 +195,7 @@ function StartAFKWatch(seeker)
 		if seeker:GetPos():Distance(startPos) > AFK_MOVE_TOLERANCE then return end
 
 		COREFW:Dbg("ROUND", "Seeker AFK: " .. seeker:Nick())
-		PS_BroadcastAnnouncement("ann.seeker_afk", seeker:Nick())
+		HAS.Announce("seeker_afk", seeker:Nick())
 		seeker:SetTeam(TEAM_SPECTATOR)
 		GAMEMODE:PlayerSpawnAsSpectator(seeker)
 
@@ -264,7 +264,7 @@ function PLAYER:Caught(seeker)
 				end
 			end
 			self:PS_GivePoints(timePts)
-			self:PS_NotifyMsg("notify.caught_payout", math.floor(survived), timePts, trailMsg)
+			self:PS_NotifyMsg("has.caught_payout", math.floor(survived), timePts, trailMsg)
 		end
 	end
 	self._HiddenSince = nil

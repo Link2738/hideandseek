@@ -5,6 +5,9 @@
 
 HASLang = HASLang or {}
 
+-- Announcement wording, keyed as in sh_messages.lua. Filled by the language files.
+HASLang.Ann = HASLang.Ann or {}
+
 -- Defaults (overwritten by lang file)
 HASLang.gmhelp              = "Welcome to Hide and Seek!"
 HASLang.hidetimer           = "Hide! The seeker can see in "

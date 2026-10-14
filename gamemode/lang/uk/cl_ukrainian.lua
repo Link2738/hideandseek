@@ -29,14 +29,24 @@ HASLang.SeekersTeamName  = "Seekers"
 GM.SuicideString = "gave themselves up."
 
 -- ============================================================================
--- ANNOUNCEMENT TEMPLATES — resolved client-side from GM_Announcement IDs
+-- ANNOUNCEMENTS — sent as IDs by HAS.Announce (sh_messages.lua), worded here
 -- ============================================================================
 
-PS_ANNOUNCE_TEMPLATES = PS_ANNOUNCE_TEMPLATES or {}
+local A = HASLang.Ann
 
-local A = PS_ANNOUNCE_TEMPLATES
+A["seeker_chosen"]  = function(p) return p[1] .. " is seeking, and is blind for " .. p[2] .. " seconds. Hide." end
+A["seeker_can_see"] = function() return "The seeker can see. Good luck." end
+A["seeker_afk"]     = function(p) return p[1] .. " " .. (HASLang.seekerAFK or "was AFK.") end
+A["player_left"]    = function(p) return p[1] .. " has left the server." end
 
-A["ann.seeker_chosen"]    = function(p) return p[1] .. " is seeking, and is blind for " .. p[2] .. " seconds. Hide." end
-A["ann.seeker_can_see"]   = function() return "The seeker can see. Good luck." end
-A["ann.seeker_afk"]       = function(p) return p[1] .. " " .. (HASLang.seekerAFK or "was AFK.") end
-A["ann.player_left_has"]  = function(p) return p[1] .. " has left the server." end
+-- ============================================================================
+-- SHOP NOTIFICATIONS — declared in pointshop.lua, sent by ply:PS_NotifyMsg
+-- ============================================================================
+
+PS_NOTIFY_TEMPLATES = PS_NOTIFY_TEMPLATES or {}
+
+local P = PS_NOTIFY_TEMPLATES
+
+P["has.stayed_hidden"]  = function(p) return "You stayed hidden! +" .. p[1] .. " points" .. p[2] end
+P["has.everyone_found"] = function() return "Everyone found! +200 points" end
+P["has.caught_payout"]  = function(p) return "Stayed hidden " .. p[1] .. "s! +" .. p[2] .. " points" .. p[3] end

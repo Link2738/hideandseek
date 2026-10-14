@@ -18,16 +18,10 @@ local function IsWhitelistedWeapon(ply, class)
 	end
 	-- 2. "ps_" prefix convention
 	if string.sub(class, 1, 3) == "ps_" then return true end
-	-- 3. Dynamic: any PointShop item this player has equipped with a matching ClassName
-	if PS and ply.PS_Items then
-		for item_id, item in pairs(ply.PS_Items) do
-			if item.Equipped then
-				local ITEM = PS.Items and PS.Items[item_id]
-				if ITEM and ITEM.ClassName == class then return true end
-			end
-		end
-	end
-	return false
+	-- 3. Dynamic: any PointShop item this player has equipped that gives this class. Asked
+	-- through the shop's read API, which answers from an index rather than looping the
+	-- inventory -- this runs every tick a player stands on a weapon.
+	return PS ~= nil and PS.IsEquippedWeapon ~= nil and PS:IsEquippedWeapon(ply, class)
 end
 
 function GM:PlayerCanPickupWeapon(ply, wep)

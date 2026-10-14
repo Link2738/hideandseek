@@ -420,6 +420,7 @@ end
 -- ============================================================================
 
 include("sh_lang.lua")
+include("sh_messages.lua")  -- announcements and the round result banner, worded from the lang files
 
 -- ============================================================================
 -- BEAR NAMESPACE

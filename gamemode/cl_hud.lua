@@ -271,8 +271,8 @@ local function BearHUDPaint()
 	-- ----------------------------------------------------------------
 	local result = GetGlobalInt("RoundResult", 0)
 	local winner = GetGlobalEntity("RoundWinner", nil)
-	local rrTextID = GetGlobalInt("RRTextID", RRTEXT_NONE)
-	local rrText = PS_ResolveRRText(rrTextID)
+	local rrTextID = GetGlobalInt("RRTextID", HAS.RR.NONE)
+	local rrText = HAS.ResolveRRText(rrTextID)
 
 	if result ~= 0 or IsValid(winner) then
 		local txt = rrText
@@ -319,7 +319,6 @@ local blindBG = Color(0, 0, 0, 255)
 hook.Add("HUDPaint", "BearHUDPaint", function()
 	local me = LocalPlayer()
 	if IsValid(me) and me:Team() == TEAM_SEEK and HAS.SeekerBlind() then
-		HAS._blindOverlay = true
 		local sw, sh = ScrW(), ScrH()
 		surface.SetDrawColor(blindBG)
 		surface.DrawRect(0, 0, sw, sh)
@@ -330,7 +329,10 @@ hook.Add("HUDPaint", "BearHUDPaint", function()
 			sw / 2, sh / 2 + 6, col_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 		return
 	end
-	HAS._blindOverlay = false
+
+	-- HUDPaint keeps running while the scoreboard is open, for the black screen above. The
+	-- normal HUD does not belong under the scoreboard, so it stops here.
+	if GAMEMODE.ScoreboardVisible then return end
 
 	BearHUDPaint()
 end)

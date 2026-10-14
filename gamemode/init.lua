@@ -25,6 +25,8 @@ AddCSLuaFile("sh_config.lua")
 AddCSLuaFile("cl_config.lua")
 AddCSLuaFile("cl_appearance.lua")
 AddCSLuaFile("sh_lang.lua")
+AddCSLuaFile("sh_messages.lua")
+AddCSLuaFile("pointshop.lua")  -- the PointShop sends it too; harmless twice
 
 -- Add lang files
 local langFiles = file.Find("gamemodes/" .. FOLDER .. "/gamemode/lang/*.lua", "GAME")
@@ -92,7 +94,6 @@ util.AddNetworkString("HAS_LastHider")
 util.AddNetworkString("PlayerKilledByPlayer")
 util.AddNetworkString("PlayerKilledSelf")
 util.AddNetworkString("PlayerKilled")
-util.AddNetworkString("GM_Announcement")
 
 -- ============================================================================
 -- SERVER CONVARS
@@ -183,16 +184,16 @@ end
 function GM:ClearRoundResult()
 	SetGlobalEntity("RoundWinner", NULL)
 	SetGlobalInt("RoundResult", 0)
-	SetGlobalInt("RRTextID", RRTEXT_NONE)
+	SetGlobalInt("RRTextID", HAS.RR.NONE)
 end
 
 function GM:RRTextToID(txt)
-	if not txt or txt == "" then return RRTEXT_NONE end
+	if not txt or txt == "" then return HAS.RR.NONE end
 	local s = tostring(txt)
-	if s == HASLang.HidersWin then return RRTEXT_HIDERS_WIN end
-	if s == HASLang.SeekersWin then return RRTEXT_SEEKERS_WIN end
-	if s == HASLang.DrawRnd then return RRTEXT_HAS_DRAW end
-	return RRTEXT_NONE
+	if s == HASLang.HidersWin then return HAS.RR.HIDERS_WIN end
+	if s == HASLang.SeekersWin then return HAS.RR.SEEKERS_WIN end
+	if s == HASLang.DrawRnd then return HAS.RR.DRAW end
+	return HAS.RR.NONE
 end
 
 function GM:SetInRound(b)
@@ -489,7 +490,7 @@ function GM:RoundTimerEnd()
 					end
 				end
 				ply:PS_GivePoints(pts)
-				ply:PS_NotifyMsg("notify.stayed_hidden", pts, trailMsg)
+				ply:PS_NotifyMsg("has.stayed_hidden", pts, trailMsg)
 			end
 		end
 	end
@@ -534,7 +535,7 @@ function GM:CheckPlayerDeathRoundEnd()
 		SafeEnd(TEAM_SEEK, HASLang.SeekersWin)
 		for _, p in pairs(player.GetAll()) do
 			if p:Team() == TEAM_SEEK and p.PS_GivePoints then
-				p:PS_GivePoints(200); p:PS_NotifyMsg("notify.everyone_found")
+				p:PS_GivePoints(200); p:PS_NotifyMsg("has.everyone_found")
 			end
 		end
 		timer.Simple(1, killall)
@@ -697,6 +698,11 @@ function GM:PlayerSpawn(pl)
 	-- OnSpawn calls below — doing it here as well meant this ran BEFORE the teammate
 	-- exemption was configured and silently disabled it.
 	pl:OnSpawn()
+
+	-- Last: the player is finished, so the shop puts their items on top now, once, rather
+	-- than a second later on a timer that raced the above. pointshop.lua sets readySignal,
+	-- which is what tells the shop to wait for this.
+	if PS and PS.PlayerReady then PS:PlayerReady(pl) end
 end
 
 function GM:PlayerSpawnAsSpectator(pl)
@@ -1036,7 +1042,7 @@ function GM:EndSpectating(ply)
 end
 
 function GM:PlayerDisconnected(ply)
-	PS_BroadcastAnnouncement("ann.player_left_has", ply:Name())
+	HAS.Announce("player_left", ply:Name())
 
 	-- No seeker replacement on disconnect. Bear Hunt refilled the bear slot because bears
 	-- were a fixed draw made before the round: lose one and the round could be left with
