@@ -547,7 +547,7 @@ GM.SelectModel              = false
 GM.SelectColor              = false
 
 GM.PlayerRingSize           = 48
-GM.SuicideString            = "has been mauled."
+GM.SuicideString            = GM.SuicideString or "gave themselves up."  -- the language file sets it first
 GM.DeathNoticeDefaultColor  = Color(255, 128, 0)
 GM.DeathNoticeTextColor     = color_white
 

@@ -1,4 +1,5 @@
--- English localization file
+LANG_CODE = "sk"
+-- slovak localization — Hide and Seek
 
 HASLang.gmhelp = [[Welcome to Hide and Seek!
 
@@ -26,3 +27,16 @@ HASLang.HidersTeamName   = "Hiders"
 HASLang.SeekersTeamName  = "Seekers"
 
 GM.SuicideString = "gave themselves up."
+
+-- ============================================================================
+-- ANNOUNCEMENT TEMPLATES — resolved client-side from GM_Announcement IDs
+-- ============================================================================
+
+PS_ANNOUNCE_TEMPLATES = PS_ANNOUNCE_TEMPLATES or {}
+
+local A = PS_ANNOUNCE_TEMPLATES
+
+A["ann.seeker_chosen"]    = function(p) return p[1] .. " is seeking, and is blind for " .. p[2] .. " seconds. Hide." end
+A["ann.seeker_can_see"]   = function() return "The seeker can see. Good luck." end
+A["ann.seeker_afk"]       = function(p) return p[1] .. " " .. (HASLang.seekerAFK or "was AFK.") end
+A["ann.player_left_has"]  = function(p) return p[1] .. " has left the server." end

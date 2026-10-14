@@ -271,7 +271,8 @@ local function BearHUDPaint()
 	-- ----------------------------------------------------------------
 	local result = GetGlobalInt("RoundResult", 0)
 	local winner = GetGlobalEntity("RoundWinner", nil)
-	local rrText = GetGlobalString("RRText", "")
+	local rrTextID = GetGlobalInt("RRTextID", RRTEXT_NONE)
+	local rrText = PS_ResolveRRText(rrTextID)
 
 	if result ~= 0 or IsValid(winner) then
 		local txt = rrText

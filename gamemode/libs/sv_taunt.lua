@@ -106,7 +106,7 @@ function meta:BearTauntTimer(duration)
             trailMsg = " (Trail bonus!)"
         end
         self:PS_GivePoints(pts)
-        self:PS_Notify("You get " .. pts .. " " .. (PS and PS.Config and PS.Config.PointsName or "Points") .. " for taunting!" .. trailMsg)
+        self:PS_NotifyMsg("notify.taunt_reward", pts, trailMsg)
     end
 
     if self:IsVIPorAdmin() then

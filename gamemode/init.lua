@@ -92,6 +92,7 @@ util.AddNetworkString("HAS_LastHider")
 util.AddNetworkString("PlayerKilledByPlayer")
 util.AddNetworkString("PlayerKilledSelf")
 util.AddNetworkString("PlayerKilled")
+util.AddNetworkString("GM_Announcement")
 
 -- ============================================================================
 -- SERVER CONVARS
@@ -171,18 +172,27 @@ end
 
 function GM:SetRoundWinner(ply, txt)
 	SetGlobalEntity("RoundWinner", ply)
-	SetGlobalString("RRText", tostring(txt))
+	SetGlobalInt("RRTextID", self:RRTextToID(txt))
 end
 
 function GM:SetRoundResult(i, txt)
 	SetGlobalInt("RoundResult", i)
-	SetGlobalString("RRText", tostring(txt))
+	SetGlobalInt("RRTextID", self:RRTextToID(txt))
 end
 
 function GM:ClearRoundResult()
 	SetGlobalEntity("RoundWinner", NULL)
 	SetGlobalInt("RoundResult", 0)
-	SetGlobalString("RRText", "")
+	SetGlobalInt("RRTextID", RRTEXT_NONE)
+end
+
+function GM:RRTextToID(txt)
+	if not txt or txt == "" then return RRTEXT_NONE end
+	local s = tostring(txt)
+	if s == HASLang.HidersWin then return RRTEXT_HIDERS_WIN end
+	if s == HASLang.SeekersWin then return RRTEXT_SEEKERS_WIN end
+	if s == HASLang.DrawRnd then return RRTEXT_HAS_DRAW end
+	return RRTEXT_NONE
 end
 
 function GM:SetInRound(b)
@@ -479,7 +489,7 @@ function GM:RoundTimerEnd()
 					end
 				end
 				ply:PS_GivePoints(pts)
-				ply:PS_Notify("You stayed hidden! +" .. pts .. " points" .. trailMsg)
+				ply:PS_NotifyMsg("notify.stayed_hidden", pts, trailMsg)
 			end
 		end
 	end
@@ -524,7 +534,7 @@ function GM:CheckPlayerDeathRoundEnd()
 		SafeEnd(TEAM_SEEK, HASLang.SeekersWin)
 		for _, p in pairs(player.GetAll()) do
 			if p:Team() == TEAM_SEEK and p.PS_GivePoints then
-				p:PS_GivePoints(200); p:PS_Notify("Everyone found! +200 points")
+				p:PS_GivePoints(200); p:PS_NotifyMsg("notify.everyone_found")
 			end
 		end
 		timer.Simple(1, killall)
@@ -1026,7 +1036,7 @@ function GM:EndSpectating(ply)
 end
 
 function GM:PlayerDisconnected(ply)
-	PrintMessage(HUD_PRINTTALK, ply:Name() .. " has left the server.")
+	PS_BroadcastAnnouncement("ann.player_left_has", ply:Name())
 
 	-- No seeker replacement on disconnect. Bear Hunt refilled the bear slot because bears
 	-- were a fixed draw made before the round: lose one and the round could be left with

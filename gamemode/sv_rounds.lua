@@ -107,7 +107,7 @@ function ChooseSeeker()
 	local blind = HASCFG.HideTime or 12
 	SetGlobalFloat("BlindEndTime", CurTime() + blind)
 
-	PrintMessage(HUD_PRINTTALK, seeker:Nick() .. " is seeking, and is blind for " .. blind .. " seconds. Hide.")
+	PS_BroadcastAnnouncement("ann.seeker_chosen", seeker:Nick(), blind)
 	net.Start("HAS_SeekerState") net.WriteBool(true) net.Broadcast()
 
 	-- Not loose until they can see. The catch Think is gated on this, so raising it now
@@ -121,7 +121,7 @@ function ChooseSeeker()
 		for _, p in ipairs(team.GetPlayers(TEAM_SEEK)) do
 			if IsValid(p) then p:EmitSound("coach/coach_attack_here.wav", 90, 100) end
 		end
-		PrintMessage(HUD_PRINTTALK, "The seeker can see. Good luck.")
+		PS_BroadcastAnnouncement("ann.seeker_can_see")
 
 		StartAFKWatch(seeker)
 
@@ -182,12 +182,20 @@ function StartAFKWatch(seeker)
 		if not (GAMEMODE and GAMEMODE:InRound()) then return end
 		if not IsValid(seeker) or seeker:Team() ~= TEAM_SEEK then return end
 
+		local activePlayers = 0
+		for _, p in ipairs(player.GetAll()) do
+			if IsValid(p) and p:Team() ~= TEAM_SPECTATOR and p:Team() ~= TEAM_CONNECTING then
+				activePlayers = activePlayers + 1
+			end
+		end
+		if activePlayers <= 2 then return end
+
 		-- Caught somebody, so plainly present, whatever the distance says.
 		if team.NumPlayers(TEAM_SEEK) > 1 then return end
 		if seeker:GetPos():Distance(startPos) > AFK_MOVE_TOLERANCE then return end
 
 		COREFW:Dbg("ROUND", "Seeker AFK: " .. seeker:Nick())
-		PrintMessage(HUD_PRINTTALK, seeker:Nick() .. " " .. (HASLang.seekerAFK or "was AFK."))
+		PS_BroadcastAnnouncement("ann.seeker_afk", seeker:Nick())
 		seeker:SetTeam(TEAM_SPECTATOR)
 		GAMEMODE:PlayerSpawnAsSpectator(seeker)
 
@@ -256,7 +264,7 @@ function PLAYER:Caught(seeker)
 				end
 			end
 			self:PS_GivePoints(timePts)
-			self:PS_Notify("Stayed hidden " .. math.floor(survived) .. "s! +" .. timePts .. " points" .. trailMsg)
+			self:PS_NotifyMsg("notify.caught_payout", math.floor(survived), timePts, trailMsg)
 		end
 	end
 	self._HiddenSince = nil
